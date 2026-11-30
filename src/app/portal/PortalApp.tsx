@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { todayISO, useDishes } from "@/lib/foodbank/client";
 import { dishFitsProfile, type ChartDay, type PlanItem } from "@/lib/foodbank/engine";
 import type { PortalData } from "@/lib/foodbank/portal";
 import type { MealTime } from "@/lib/types";
-import RequestSheet from "./RequestSheet";
+import RequestSheet from "./sheets/RequestSheet";
 import DishSheet, { type DishSheetTarget } from "./shell/DishSheet";
 import PlanPending from "./shell/PlanPending";
 import TabBar, { type Tab } from "./shell/TabBar";
+import Toast, { type ToastMessage } from "./shell/Toast";
 import UpdatedBanner from "./shell/UpdatedBanner";
 import GroceryTab from "./tabs/GroceryTab";
 import PlanTab from "./tabs/PlanTab";
@@ -31,7 +32,7 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
   const [week, setWeek] = useState(0);
   const [detail, setDetail] = useState<DishSheetTarget | null>(null);
   const [request, setRequest] = useState<{ item: PlanItem | null; meal: MealTime; day: ChartDay } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [updatedBanner, setUpdatedBanner] = useState(false);
   const [choices, setChoices] = useState<Record<string, number>>(initial.chart?.choices ?? {});
@@ -42,8 +43,46 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
   const touchedAt = useRef(new Map<string, number>());
   const chartId = useRef<string | null>(initial.chart?.id ?? null);
 
-  const flash = useCallback((m: string) => {
-    setToast(m);
+  // A tab opens at its top, not at the scroll position of the tab before it.
+  const shownTab = useRef(tab);
+  useLayoutEffect(() => {
+    if (shownTab.current === tab) return;
+    shownTab.current = tab;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [tab]);
+
+  // The dish row, dish chip or "..." button a sheet was opened from, so the
+  // focus can go back there when the sheet closes (it would drop to <body>).
+  // It stays the same through dish details > "Request a change".
+  const opener = useRef<HTMLElement | null>(null);
+  const sheetOpen = !!detail || !!request;
+  const sheetOpenRef = useRef(sheetOpen);
+  useEffect(() => {
+    sheetOpenRef.current = sheetOpen;
+  }, [sheetOpen]);
+  const rememberOpener = () => {
+    const el = document.activeElement;
+    // From a "..." menu item: the menu is gone by the time the sheet closes, so use its "..." button.
+    const menuButton = el?.closest('[role="menu"]')?.getAttribute("aria-labelledby");
+    const target = (menuButton && document.getElementById(menuButton)) || el;
+    opener.current = target instanceof HTMLElement && target !== document.body ? target : null;
+  };
+  const returnFocus = (e: Event) => {
+    e.preventDefault();
+    // A chained sheet (Request a change) is open now and has the focus.
+    if (sheetOpenRef.current) return;
+    const el = opener.current;
+    opener.current = null;
+    // If the opener is no longer on the page, the focus falls back as before.
+    if (el?.isConnected) el.focus();
+  };
+  const openDetail = (target: DishSheetTarget) => {
+    rememberOpener();
+    setDetail(target);
+  };
+
+  const flash = useCallback((text: string, tone: ToastMessage["tone"]) => {
+    setToast({ text, tone });
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 3000);
   }, []);
@@ -65,7 +104,7 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
     touchedAt.current.set(tag, Date.now());
     if ((!res || !res.ok) && chartId.current === id) {
       revert();
-      flash(error);
+      flash(error, "error");
     }
   };
 
@@ -208,43 +247,33 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
             onSelectDate={setSelectedDate}
             onToggleEaten={(meal) => toggleEaten(day.day, meal)}
             onChoose={(uid, c) => pickOption(day.day, uid, c)}
-            onOpenItem={(item, meal) => setDetail({ item, meal, day })}
-            onAddToMeal={(meal) => setRequest({ item: null, meal, day })}
+            onOpenItem={(item, meal) => openDetail({ item, meal, day })}
+            onAddToMeal={(meal) => {
+              rememberOpener();
+              setRequest({ item: null, meal, day });
+            }}
           />
         )}
 
         {chart && tab === "plan" && (
-          <div className="space-y-4 px-4 py-4">
-            <PlanTab
-              chart={chart}
-              index={index}
-              week={week}
-              onWeekChange={setWeek}
-              todayStr={todayStr}
-              choices={choices}
-              pendingUids={pendingUids}
-              onOpen={(item, meal, d) => setDetail({ item, meal, day: d })}
-            />
-          </div>
+          <PlanTab
+            chart={chart}
+            index={index}
+            week={week}
+            onWeekChange={setWeek}
+            todayStr={todayStr}
+            checks={checks}
+            choices={choices}
+            pendingUids={pendingUids}
+            onOpen={(item, meal, d) => openDetail({ item, meal, day: d })}
+          />
         )}
 
-        {chart && tab === "grocery" && (
-          <div className="px-4 py-4">
-            <GroceryTab chart={chart} index={index} />
-          </div>
-        )}
+        {chart && tab === "grocery" && <GroceryTab chart={chart} index={index} />}
 
-        {tab === "profile" && (
-          <div className="px-4 py-4">
-            <ProfileTab data={data} onSignOut={logout} />
-          </div>
-        )}
+        {tab === "profile" && <ProfileTab data={data} onSignOut={logout} />}
 
-        {tab === "requests" && (
-          <div className="px-4 py-4">
-            <RequestsTab requests={data.requests} index={index} coachName={data.coach.name} onCancel={cancelRequest} />
-          </div>
-        )}
+        {chart && tab === "requests" && <RequestsTab requests={data.requests} index={index} coachName={data.coach.name} onCancel={cancelRequest} />}
       </div>
 
       <TabBar tab={tab} onChange={setTab} pending={pending.length} />
@@ -256,18 +285,18 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
         pendingUids={pendingUids}
         onClose={() => setDetail(null)}
         onRequest={(t) => {
+          // Chained: the opener stays the dish row or chip that opened the dish details.
           setRequest({ item: t.item, meal: t.meal, day: t.day });
           setDetail(null);
         }}
+        onCloseAutoFocus={returnFocus}
       />
 
-      {request && chart && profile && (
+      {chart && profile && (
         <RequestSheet
+          target={request}
           chartId={chart.id}
           days={chart.days}
-          day={request.day}
-          meal={request.meal}
-          item={request.item}
           index={index}
           pool={pool}
           profile={profile}
@@ -275,20 +304,14 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
           onClose={() => setRequest(null)}
           onSubmitted={() => {
             setRequest(null);
-            flash("Request sent to your nutritionist");
+            flash("Request sent to your nutritionist", "success");
             refresh();
           }}
+          onCloseAutoFocus={returnFocus}
         />
       )}
 
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-full bg-[#171717] px-4 py-2 text-center text-[13px] text-white shadow-lg"
-        >
-          {toast}
-        </div>
-      )}
+      <Toast toast={toast} />
     </div>
   );
 }

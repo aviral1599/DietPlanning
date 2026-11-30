@@ -1,86 +1,123 @@
 "use client";
 
+import { LogOut, User } from "lucide-react";
 import { conditionsLabel, subjectConditions } from "@/lib/conditions";
 import type { PortalData } from "@/lib/foodbank/portal";
 import { interpretLabs } from "@/lib/glycemic";
+import LabPill from "../profile/LabPill";
+import ProfileTile from "../profile/ProfileTile";
+import ScreenHeader from "../shell/ScreenHeader";
+import SectionCard from "../shell/SectionCard";
 import { Button } from "../ui/button";
+import { Tag } from "../ui/tag";
 
-/** Profile: assessment, goals, do's and don'ts (not restyled yet), and Sign out. */
+/** Profile: the assessment (labs, key numbers), goals, do's and don'ts, food lists, and Sign out. */
 export default function ProfileTab({ data, onSignOut }: { data: PortalData; onSignOut: () => void }) {
   return (
-    <div className="space-y-4">
-      <ProfileView data={data} />
-      <Button variant="outline" className="h-10 w-full rounded-xl bg-white text-[14px] shadow-none" onClick={onSignOut}>
-        Sign out
-      </Button>
+    <div className="tracking-[-0.04em]">
+      {data.subject && data.results ? (
+        <Assessment data={data} />
+      ) : (
+        <>
+          <ScreenHeader title={data.client.name} />
+          <div className="mt-4 px-4 pt-1">
+            {/* Same look as the Figma "Customer/Empty state" (title and button hidden). */}
+            <div className="flex flex-col items-center gap-3 rounded-[20px] bg-white p-8 text-center">
+              <span className="flex size-12 items-center justify-center rounded-full bg-[var(--customer-lime-bg)] text-[var(--customer-lime-fg)]">
+                <User className="size-6" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <p className="text-[14px] leading-5 text-muted-foreground">Your assessment will appear here once your nutritionist completes it.</p>
+            </div>
+          </div>
+        </>
+      )}
+      <div className="mt-4 px-4 pt-2">
+        <Button variant="outline" size="lg" className="w-full" onClick={onSignOut}>
+          <LogOut aria-hidden="true" />
+          Sign out
+        </Button>
+      </div>
     </div>
   );
 }
 
-function ProfileView({ data }: { data: PortalData }) {
-  const s = data.subject;
-  const r = data.results;
+function Assessment({ data }: { data: PortalData }) {
+  const s = data.subject!;
+  const r = data.results!;
   const a = data.analysis;
-  const labFindings = s ? interpretLabs(s.labs ?? {}).findings : [];
-  if (!s || !r) {
-    return <div className="card p-6 text-center text-sm text-slate-500">Your assessment will appear here once your nutritionist completes it.</div>;
-  }
-  const stat = (label: string, value: string, sub?: string) => (
-    <div className="rounded-xl bg-slate-50 p-3">
-      <div className="text-[11px] uppercase tracking-wide text-slate-400">{label}</div>
-      <div className="text-lg font-bold text-slate-900">{value}</div>
-      {sub && <div className="text-xs text-slate-500">{sub}</div>}
-    </div>
-  );
-  const list = (title: string, items: string[] | undefined, tone: string) =>
-    items && items.length > 0 ? (
-      <div className="card p-4">
-        <div className={`mb-2 text-sm font-semibold ${tone}`}>{title}</div>
-        <ul className="space-y-1.5 text-sm text-slate-700">
-          {items.map((x, i) => (
-            <li key={i} className="flex gap-2"><span className="text-slate-300">•</span>{x}</li>
-          ))}
-        </ul>
-      </div>
-    ) : null;
+  const labs = interpretLabs(s.labs ?? {}).findings;
+  const lists = [
+    { heading: "Your goals", items: a?.dietaryGoals },
+    { heading: "Do’s ✓", items: a?.dos },
+    { heading: "Don’ts ✗", items: a?.donts },
+  ].filter((l) => l.items && l.items.length > 0);
+  const foods = [
+    { heading: "Foods to include", items: a?.foodsToInclude, tone: "lime" as const },
+    { heading: "Foods to limit / avoid", items: a?.foodsToExclude, tone: "amber" as const },
+  ].filter((l) => l.items && l.items.length > 0);
 
   return (
-    <div className="space-y-4">
-      <div className="card p-4">
-        <h2 className="text-lg font-bold text-slate-900">{s.clientName}</h2>
-        <p className="text-sm text-slate-500">
-          {s.age} years · {s.sex} · {s.heightCm} cm · {s.weightKg} kg · {conditionsLabel(subjectConditions(s), s.glycemicStatus)} · <span className="capitalize">{s.dietPreference}</span>
-        </p>
-        {labFindings.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {labFindings.map((f) => (
-              <span
-                key={f.key}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                  f.tone === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : f.tone === "warn" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-red-200 bg-red-50 text-red-700"
-                }`}
-              >
-                {f.label} {f.value} · {f.band}
-              </span>
+    <>
+      <ScreenHeader
+        title={s.clientName}
+        subtitle={
+          <>
+            {s.age} years · {s.sex} · {s.heightCm} cm · {s.weightKg} kg · {conditionsLabel(subjectConditions(s), s.glycemicStatus)} ·{" "}
+            <span className="capitalize">{s.dietPreference}</span>
+          </>
+        }
+      />
+
+      <div className="mt-4 flex flex-col gap-3 px-4">
+        {labs.length > 0 && (
+          <ul aria-label="Lab results" className="flex flex-wrap gap-2">
+            {labs.map((f) => (
+              <li key={f.key} className="flex">
+                <LabPill value={`${f.label} ${f.value}`} range={f.band} tone={f.tone} />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-        {/* Phone layout at every width: the portal is a single phone-width column now. */}
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {stat("BMI", r.bmi.toFixed(1), r.bmiCategory)}
-          {stat("Ideal weight", `${r.ibw} kg`, r.weightStatusLabel)}
-          {stat("Daily energy", `${Math.round(r.energy)} kcal`)}
-          {stat("Daily protein", `${Math.round(r.protein.grams)} g`)}
+        <dl className="grid grid-cols-2 gap-2">
+          <ProfileTile label="BMI" value={r.bmi.toFixed(1)} sub={r.bmiCategory} />
+          <ProfileTile label="Ideal weight" value={String(r.ibw)} unit="kg" sub={r.weightStatusLabel} />
+          <ProfileTile label="Daily energy" value={String(Math.round(r.energy))} unit="kcal" />
+          <ProfileTile label="Daily protein" value={String(Math.round(r.protein.grams))} unit="g" />
+        </dl>
+        {data.reportDate && (
+          <p className="text-[12px] leading-4 text-[var(--customer-text-subtle)]">
+            Assessment updated {new Date(data.reportDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
+          </p>
+        )}
+      </div>
+
+      {lists.length + foods.length > 0 && (
+        <div className="mt-4 flex flex-col gap-3 px-4 pt-1">
+          {lists.map((l) => (
+            <SectionCard key={l.heading} heading={l.heading}>
+              <ul className="flex flex-col gap-1.5">
+                {l.items!.map((x, i) => (
+                  // Bullet drawn like the Figma list (6 px dot, text indented 21 px).
+                  <li key={i} className="relative pl-[21px] before:absolute before:left-[7.5px] before:top-2 before:size-1.5 before:rounded-full before:bg-current">
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          ))}
+          {foods.map((l) => (
+            <SectionCard key={l.heading} heading={l.heading}>
+              <ul className="flex flex-wrap gap-1.5 pt-1">
+                {l.items!.map((x, i) => (
+                  <li key={i} className="flex">
+                    <Tag tone={l.tone}>{x}</Tag>
+                  </li>
+                ))}
+              </ul>
+            </SectionCard>
+          ))}
         </div>
-        {data.reportDate && <p className="mt-3 text-[11px] text-slate-400">Assessment updated {new Date(data.reportDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p>}
-      </div>
-      {list("Your goals", a?.dietaryGoals, "text-brand-700")}
-      <div className="grid gap-4">
-        {list("Do’s ✓", a?.dos, "text-brand-700")}
-        {list("Don’ts ✗", a?.donts, "text-red-600")}
-        {list("Foods to include", a?.foodsToInclude, "text-brand-700")}
-        {list("Foods to limit / avoid", a?.foodsToExclude, "text-amber-700")}
-      </div>
-    </div>
+      )}
+    </>
   );
 }

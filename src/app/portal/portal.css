@@ -25,6 +25,37 @@
   --ring: 0 0% 3.9%;
   --radius: 0.5rem;
 
+  /*
+   * Customer colours, named after the Figma variables (customer/...). Full
+   * colours, not HSL parts, so use them as arbitrary values:
+   * bg-[var(--customer-fill-subtle)], text-[var(--customer-status-pending-fg)].
+   */
+  --customer-page: #f6f6f6;
+  --customer-text-subtle: #a5a5a5;
+  --customer-fill-subtle: #f0f0f0;
+  --customer-control-border: #d4d4d4;
+  --customer-ring-track: #d7d7d7;
+  --customer-lime-bg: #e7fd99;
+  --customer-lime-fg: #7b9029;
+  --customer-violet-bg: #ede9fe;
+  --customer-violet-fg: #7c3aed;
+  --customer-sky-bg: #e0f2fe;
+  --customer-sky-fg: #0284c7;
+  --customer-amber-bg: #fdefd3;
+  --customer-amber-fg: #b45309;
+  --customer-neutral-bg: #ececec;
+  --customer-neutral-fg: #525252;
+  --customer-diet-veg: #3a7f53;
+  --customer-diet-egg: #ca8a04;
+  --customer-diet-non-veg: #9a3412;
+  --customer-status-pending-bg: #fef3c7;
+  --customer-status-pending-fg: #92400e;
+  --customer-status-approved-bg: var(--customer-lime-bg);
+  --customer-status-approved-fg: #4d5b14;
+  --customer-status-declined-bg: #fee2e2;
+  --customer-status-declined-fg: #b91c1c;
+  --customer-scrim: rgb(10 10 10 / 0.4);
+
   /* Geist comes from next/font (the --font-geist-sans variable class sits on the same element). */
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-sans);
@@ -41,4 +72,15 @@
 /* Page colour behind the portal app (also shows on iOS overscroll). */
 body:has(.portal-app) {
   background-color: #f6f6f6;
+}
+
+/*
+ * Keyboard focus never sits hidden under the fixed tab bar (69 px plus the
+ * home indicator area) or under the status bar: the page scrolls a focused
+ * chip or checkbox clear of them, with 8 px to spare so its focus ring shows
+ * in full. Portal app only, the coach pages are unchanged.
+ */
+html:has(.portal-app) {
+  scroll-padding-top: env(safe-area-inset-top);
+  scroll-padding-bottom: calc(69px + 8px + env(safe-area-inset-bottom));
 }

@@ -7,7 +7,7 @@ import type { MealTime } from "@/lib/types";
 import { Chip, DietMark, MacroLine } from "./ui";
 import DishDetail from "./DishDetail";
 
-const TAG_FILTERS: { value: DishTag; label: string }[] = [
+export const TAG_FILTERS: { value: DishTag; label: string }[] = [
   { value: "ir-friendly", label: "Insulin-friendly" },
   { value: "low-carb", label: "Low-carb (LCHF)" },
   { value: "anti-inflammatory", label: "Anti-inflammatory" },
