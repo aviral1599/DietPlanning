@@ -6,7 +6,7 @@ import type { Dish } from "@/lib/foodbank/types";
 import { fmtDate } from "@/lib/foodbank/client";
 import { Chip } from "./ui";
 
-const ORDER = [
+export const ORDER = [
   "Vegetables",
   "Leafy Greens",
   "Fruits",

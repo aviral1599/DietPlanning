@@ -214,25 +214,20 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
         )}
 
         {chart && tab === "plan" && (
-          <div className="space-y-4 px-4 py-4">
-            <PlanTab
-              chart={chart}
-              index={index}
-              week={week}
-              onWeekChange={setWeek}
-              todayStr={todayStr}
-              choices={choices}
-              pendingUids={pendingUids}
-              onOpen={(item, meal, d) => setDetail({ item, meal, day: d })}
-            />
-          </div>
+          <PlanTab
+            chart={chart}
+            index={index}
+            week={week}
+            onWeekChange={setWeek}
+            todayStr={todayStr}
+            checks={checks}
+            choices={choices}
+            pendingUids={pendingUids}
+            onOpen={(item, meal, d) => setDetail({ item, meal, day: d })}
+          />
         )}
 
-        {chart && tab === "grocery" && (
-          <div className="px-4 py-4">
-            <GroceryTab chart={chart} index={index} />
-          </div>
-        )}
+        {chart && tab === "grocery" && <GroceryTab chart={chart} index={index} />}
 
         {tab === "profile" && (
           <div className="px-4 py-4">
