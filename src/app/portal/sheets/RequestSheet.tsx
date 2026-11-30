@@ -31,6 +31,8 @@ interface FormProps {
   prefs: ChartPrefs;
   onClose: () => void;
   onSubmitted: () => void;
+  /** Where the focus goes once the sheet has closed (see SheetFrame). */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 const MODES: { value: Action; label: string }[] = [
@@ -67,6 +69,7 @@ function RequestForm({
   prefs,
   onClose,
   onSubmitted,
+  onCloseAutoFocus,
 }: FormProps & { open: boolean; target: RequestTarget }) {
   const { day, meal, item } = target;
   const dish = item ? index[item.dishId] : undefined;
@@ -90,6 +93,10 @@ function RequestForm({
     ((action === "swap" || action === "add") && !!toDish);
 
   const submit = async () => {
+    // One send per sheet. Radix keeps a closing sheet clickable while it slides
+    // away, so ignore taps once it is closing, and keep `sending` on after a
+    // successful send (only a failed send turns it off again).
+    if (sending || !open) return;
     setSending(true);
     setError(null);
     try {
@@ -113,7 +120,6 @@ function RequestForm({
       onSubmitted();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not send your request.");
-    } finally {
       setSending(false);
     }
   };
@@ -124,6 +130,7 @@ function RequestForm({
     <SheetFrame
       open={open}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       title={item ? "Request a change" : `Add to ${mealLabel}`}
       subtitle={`${fmtDate(day.date, { weekday: "long", day: "numeric", month: "long" })} · ${mealLabel}`}
       footer={

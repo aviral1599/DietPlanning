@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { todayISO, useDishes } from "@/lib/foodbank/client";
 import { dishFitsProfile, type ChartDay, type PlanItem } from "@/lib/foodbank/engine";
@@ -42,6 +42,44 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
   const saving = useRef(new Set<string>());
   const touchedAt = useRef(new Map<string, number>());
   const chartId = useRef<string | null>(initial.chart?.id ?? null);
+
+  // A tab opens at its top, not at the scroll position of the tab before it.
+  const shownTab = useRef(tab);
+  useLayoutEffect(() => {
+    if (shownTab.current === tab) return;
+    shownTab.current = tab;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [tab]);
+
+  // The dish row, dish chip or "..." button a sheet was opened from, so the
+  // focus can go back there when the sheet closes (it would drop to <body>).
+  // It stays the same through dish details > "Request a change".
+  const opener = useRef<HTMLElement | null>(null);
+  const sheetOpen = !!detail || !!request;
+  const sheetOpenRef = useRef(sheetOpen);
+  useEffect(() => {
+    sheetOpenRef.current = sheetOpen;
+  }, [sheetOpen]);
+  const rememberOpener = () => {
+    const el = document.activeElement;
+    // From a "..." menu item: the menu is gone by the time the sheet closes, so use its "..." button.
+    const menuButton = el?.closest('[role="menu"]')?.getAttribute("aria-labelledby");
+    const target = (menuButton && document.getElementById(menuButton)) || el;
+    opener.current = target instanceof HTMLElement && target !== document.body ? target : null;
+  };
+  const returnFocus = (e: Event) => {
+    e.preventDefault();
+    // A chained sheet (Request a change) is open now and has the focus.
+    if (sheetOpenRef.current) return;
+    const el = opener.current;
+    opener.current = null;
+    // If the opener is no longer on the page, the focus falls back as before.
+    if (el?.isConnected) el.focus();
+  };
+  const openDetail = (target: DishSheetTarget) => {
+    rememberOpener();
+    setDetail(target);
+  };
 
   const flash = useCallback((text: string, tone: ToastMessage["tone"]) => {
     setToast({ text, tone });
@@ -209,8 +247,11 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
             onSelectDate={setSelectedDate}
             onToggleEaten={(meal) => toggleEaten(day.day, meal)}
             onChoose={(uid, c) => pickOption(day.day, uid, c)}
-            onOpenItem={(item, meal) => setDetail({ item, meal, day })}
-            onAddToMeal={(meal) => setRequest({ item: null, meal, day })}
+            onOpenItem={(item, meal) => openDetail({ item, meal, day })}
+            onAddToMeal={(meal) => {
+              rememberOpener();
+              setRequest({ item: null, meal, day });
+            }}
           />
         )}
 
@@ -224,7 +265,7 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
             checks={checks}
             choices={choices}
             pendingUids={pendingUids}
-            onOpen={(item, meal, d) => setDetail({ item, meal, day: d })}
+            onOpen={(item, meal, d) => openDetail({ item, meal, day: d })}
           />
         )}
 
@@ -244,9 +285,11 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
         pendingUids={pendingUids}
         onClose={() => setDetail(null)}
         onRequest={(t) => {
+          // Chained: the opener stays the dish row or chip that opened the dish details.
           setRequest({ item: t.item, meal: t.meal, day: t.day });
           setDetail(null);
         }}
+        onCloseAutoFocus={returnFocus}
       />
 
       {chart && profile && (
@@ -264,6 +307,7 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
             flash("Request sent to your nutritionist", "success");
             refresh();
           }}
+          onCloseAutoFocus={returnFocus}
         />
       )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ORDER } from "@/components/foodbank/GroceryList";
 import { fmtDate } from "@/lib/foodbank/client";
 import { groceryList } from "@/lib/foodbank/engine";
@@ -24,6 +24,8 @@ export default function GroceryTab({ chart, index }: { chart: ChartDTO; index: R
   const slice = useMemo(() => chart.days.slice(week * 7, week * 7 + 7), [chart.days, week]);
   const list = useMemo(() => groceryList(slice, index), [slice, index]);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  // Set by a tap, so only the client's own ticks are written back (not the load below).
+  const tapped = useRef(false);
 
   const key = `nutriplan:grocery:${chart.id}:${chart.version}:w${week}`;
   useEffect(() => {
@@ -33,14 +35,19 @@ export default function GroceryTab({ chart, index }: { chart: ChartDTO; index: R
       setChecked({});
     }
   }, [key]);
-  const toggle = (k: string) => {
-    const next = { ...checked, [k]: !checked[k] };
-    setChecked(next);
+  // Saved after the render, from the ticks React settled on, so quick taps in a row all count.
+  useEffect(() => {
+    if (!tapped.current) return;
+    tapped.current = false;
     try {
-      localStorage.setItem(key, JSON.stringify(next));
+      localStorage.setItem(key, JSON.stringify(checked));
     } catch {
       /* storage unavailable: keep in memory */
     }
+  }, [checked, key]);
+  const toggle = (k: string) => {
+    tapped.current = true;
+    setChecked((c) => ({ ...c, [k]: !c[k] }));
   };
 
   const cats = Object.keys(list).sort((a, b) => rank(a) - rank(b));

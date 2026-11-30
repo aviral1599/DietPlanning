@@ -94,13 +94,17 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-/** A radio button on a bordered row (Figma "Customer/Radio row"). A real radio input underneath. */
+/**
+ * A radio button on a bordered row (Figma "Customer/Radio row"). A real radio input underneath.
+ * The row is `relative` so the visually hidden input is placed in it and scrolls with it:
+ * otherwise the input sits against the fixed sheet, and tabbing to it leaves the row hidden.
+ */
 export function RadioRow({ name, checked, onSelect, children }: { name: string; checked: boolean; onSelect: () => void; children: ReactNode }) {
   return (
     <label
       className={cn(
         rowBox(checked),
-        "flex cursor-pointer items-center gap-2.5 px-3 py-2.5 text-[14px] leading-5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+        "relative flex cursor-pointer items-center gap-2.5 px-3 py-2.5 text-[14px] leading-5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
       )}
     >
       <input type="radio" name={name} checked={checked} onChange={onSelect} className="sr-only" />
@@ -111,14 +115,26 @@ export function RadioRow({ name, checked, onSelect, children }: { name: string; 
 }
 
 const stepButton =
-  "flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-white text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-[18px] [&_svg]:[stroke-width:2.22]";
+  "flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-white text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-[18px] [&_svg]:[stroke-width:2.22]";
 
-/** Portion stepper (Figma "Customer/Stepper"): − / portion with kcal and protein / +, in the dish's own steps. */
+/**
+ * Portion stepper (Figma "Customer/Stepper"): − / portion with kcal and protein / +, in the dish's own steps.
+ * At a limit the button is aria-disabled and ignores presses, rather than `disabled`, so the
+ * keyboard focus stays on it instead of dropping to <body>. It looks the same as disabled.
+ */
 export function Stepper({ dish, units, onChange }: { dish: Dish; units: number; onChange: (units: number) => void }) {
   const n = scaled(dish.perUnit, units);
+  const atMin = units <= dish.unit.min;
+  const atMax = units >= dish.unit.max;
   return (
     <div className="flex items-center gap-3 py-1">
-      <button type="button" className={stepButton} onClick={() => onChange(snapUnits(dish, units - dish.unit.step))} disabled={units <= dish.unit.min} aria-label="Less">
+      <button
+        type="button"
+        className={stepButton}
+        onClick={() => !atMin && onChange(snapUnits(dish, units - dish.unit.step))}
+        aria-disabled={atMin}
+        aria-label="Less"
+      >
         <Minus aria-hidden="true" />
       </button>
       <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
@@ -127,7 +143,13 @@ export function Stepper({ dish, units, onChange }: { dish: Dish; units: number; 
           <span className="font-medium text-foreground">{Math.round(n.kcal)}</span> kcal · P {Math.round(n.protein)}g
         </p>
       </div>
-      <button type="button" className={stepButton} onClick={() => onChange(snapUnits(dish, units + dish.unit.step))} disabled={units >= dish.unit.max} aria-label="More">
+      <button
+        type="button"
+        className={stepButton}
+        onClick={() => !atMax && onChange(snapUnits(dish, units + dish.unit.step))}
+        aria-disabled={atMax}
+        aria-label="More"
+      >
         <Plus aria-hidden="true" />
       </button>
     </div>

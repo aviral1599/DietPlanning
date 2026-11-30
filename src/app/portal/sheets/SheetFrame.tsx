@@ -14,6 +14,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 export default function SheetFrame({
   open,
   onClose,
+  onCloseAutoFocus,
   title,
   subtitle,
   footer,
@@ -21,6 +22,12 @@ export default function SheetFrame({
 }: {
   open: boolean;
   onClose: () => void;
+  /**
+   * Runs once the sheet has closed and slid away. Radix only hands the focus
+   * back to a Dialog Trigger, and these sheets have none, so without this the
+   * focus drops to <body>. Call event.preventDefault(), then focus the opener.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
   title: ReactNode;
   subtitle?: ReactNode;
   footer?: ReactNode;
@@ -41,6 +48,7 @@ export default function SheetFrame({
             field.focus({ preventScroll: true });
           }
         }}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         <div aria-hidden="true" className="flex shrink-0 justify-center pb-1 pt-2">
           <span className="h-[5px] w-9 rounded-full bg-[var(--customer-control-border)]" />

@@ -48,6 +48,15 @@ export default function DishPicker({
   const [limit, setLimit] = useState(40);
   const filtersId = useId();
   const chipRow = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // Row to focus after "Show more": the first new one. The button itself has moved 40 rows
+  // down by then, so keeping the focus there would make the next Tab skip the new rows.
+  const focusRow = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusRow.current === null) return;
+    list.current?.children[focusRow.current]?.querySelector<HTMLElement>("button")?.focus();
+    focusRow.current = null;
+  }, [limit]);
 
   // The category chips scroll sideways. A category that starts picked (Swap > Browse picks the
   // dish's own) can sit past the right edge, so bring it into view once.
@@ -172,7 +181,7 @@ export default function DishPicker({
         )}
       </div>
 
-      <ul className="flex flex-col gap-1.5">
+      <ul ref={list} className="flex flex-col gap-1.5">
         {results.slice(0, limit).map((d) => {
           const units = sizeFor(d, remainingKcal);
           const n = scaled(d.perUnit, units);
@@ -231,7 +240,14 @@ export default function DishPicker({
         {results.length === 0 && <li className="py-8 text-center text-[14px] leading-5 text-[var(--customer-text-subtle)]">No dishes match these filters.</li>}
       </ul>
       {results.length > limit && (
-        <Button variant="outline" className="w-full" onClick={() => setLimit(limit + 40)}>
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            focusRow.current = limit;
+            setLimit(limit + 40);
+          }}
+        >
           Show more
         </Button>
       )}

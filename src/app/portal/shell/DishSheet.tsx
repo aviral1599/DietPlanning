@@ -23,6 +23,7 @@ export default function DishSheet({
   pendingUids,
   onClose,
   onRequest,
+  onCloseAutoFocus,
 }: {
   target: DishSheetTarget | null;
   index: Record<string, Dish>;
@@ -30,6 +31,8 @@ export default function DishSheet({
   pendingUids: Set<string | null>;
   onClose: () => void;
   onRequest: (target: DishSheetTarget) => void;
+  /** Where the focus goes once the sheet has closed (see SheetFrame). */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   // Keep showing the last dish while the sheet slides away.
   const [shown, setShown] = useState<DishSheetTarget | null>(target);
@@ -43,6 +46,7 @@ export default function DishSheet({
     <SheetFrame
       open={open}
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       title={dish.name}
       subtitle={`${MEAL_TIME_LABELS[shown.meal]} · ${fmtDate(shown.day.date, { weekday: "long", day: "numeric", month: "long" })}`}
       footer={

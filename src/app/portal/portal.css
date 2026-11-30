@@ -73,3 +73,14 @@
 body:has(.portal-app) {
   background-color: #f6f6f6;
 }
+
+/*
+ * Keyboard focus never sits hidden under the fixed tab bar (69 px plus the
+ * home indicator area) or under the status bar: the page scrolls a focused
+ * chip or checkbox clear of them, with 8 px to spare so its focus ring shows
+ * in full. Portal app only, the coach pages are unchanged.
+ */
+html:has(.portal-app) {
+  scroll-padding-top: env(safe-area-inset-top);
+  scroll-padding-bottom: calc(69px + 8px + env(safe-area-inset-bottom));
+}
