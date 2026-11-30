@@ -6,10 +6,11 @@ import { todayISO, useDishes } from "@/lib/foodbank/client";
 import { dishFitsProfile, type ChartDay, type PlanItem } from "@/lib/foodbank/engine";
 import type { PortalData } from "@/lib/foodbank/portal";
 import type { MealTime } from "@/lib/types";
-import RequestSheet from "./RequestSheet";
+import RequestSheet from "./sheets/RequestSheet";
 import DishSheet, { type DishSheetTarget } from "./shell/DishSheet";
 import PlanPending from "./shell/PlanPending";
 import TabBar, { type Tab } from "./shell/TabBar";
+import Toast, { type ToastMessage } from "./shell/Toast";
 import UpdatedBanner from "./shell/UpdatedBanner";
 import GroceryTab from "./tabs/GroceryTab";
 import PlanTab from "./tabs/PlanTab";
@@ -31,7 +32,7 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
   const [week, setWeek] = useState(0);
   const [detail, setDetail] = useState<DishSheetTarget | null>(null);
   const [request, setRequest] = useState<{ item: PlanItem | null; meal: MealTime; day: ChartDay } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [updatedBanner, setUpdatedBanner] = useState(false);
   const [choices, setChoices] = useState<Record<string, number>>(initial.chart?.choices ?? {});
@@ -42,8 +43,8 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
   const touchedAt = useRef(new Map<string, number>());
   const chartId = useRef<string | null>(initial.chart?.id ?? null);
 
-  const flash = useCallback((m: string) => {
-    setToast(m);
+  const flash = useCallback((text: string, tone: ToastMessage["tone"]) => {
+    setToast({ text, tone });
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 3000);
   }, []);
@@ -65,7 +66,7 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
     touchedAt.current.set(tag, Date.now());
     if ((!res || !res.ok) && chartId.current === id) {
       revert();
-      flash(error);
+      flash(error, "error");
     }
   };
 
@@ -248,13 +249,11 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
         }}
       />
 
-      {request && chart && profile && (
+      {chart && profile && (
         <RequestSheet
+          target={request}
           chartId={chart.id}
           days={chart.days}
-          day={request.day}
-          meal={request.meal}
-          item={request.item}
           index={index}
           pool={pool}
           profile={profile}
@@ -262,20 +261,13 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
           onClose={() => setRequest(null)}
           onSubmitted={() => {
             setRequest(null);
-            flash("Request sent to your nutritionist");
+            flash("Request sent to your nutritionist", "success");
             refresh();
           }}
         />
       )}
 
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 z-50 w-max max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-full bg-[#171717] px-4 py-2 text-center text-[13px] text-white shadow-lg"
-        >
-          {toast}
-        </div>
-      )}
+      <Toast toast={toast} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { MEAL_TIME_LABELS, type MealTime } from "@/lib/types";
 import { Badge } from "../ui/badge";
 import { Checkbox } from "../ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { IconButton } from "../ui/icon-button";
 import { Separator } from "../ui/separator";
 import OptionPicker from "./OptionPicker";
 import PortalDietMark from "./PortalDietMark";
@@ -54,16 +55,17 @@ export default function MealCard({
           />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={`More options for ${label}`}
-                className="flex h-6 w-6 items-center justify-center rounded-md bg-[#f0f0f0] text-[#0a0a0a] outline-none transition-colors hover:bg-[#e8e8e8] focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[#e8e8e8]"
-              >
-                <Ellipsis className="h-[13px] w-[13px]" aria-hidden="true" />
-              </button>
+              <IconButton aria-label={`More options for ${label}`}>
+                <Ellipsis aria-hidden="true" />
+              </IconButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[11rem] rounded-xl p-1">
-              <DropdownMenuItem onSelect={onAdd} className="rounded-lg text-[13px]">
+            {/* Figma "Customer/Menu" + "Menu item": 200 px wide, 6 px under the "...", right edges lined up. */}
+            <DropdownMenuContent
+              align="end"
+              sideOffset={6}
+              className="w-[200px] rounded-xl p-1 tracking-[-0.04em] shadow-[0_4px_12px_-2px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.06)]"
+            >
+              <DropdownMenuItem onSelect={onAdd} className="h-9 rounded-lg py-2 pr-3 text-[14px] leading-5 [&>svg]:[stroke-width:2.5]">
                 <Plus aria-hidden="true" />
                 Ask to add something
               </DropdownMenuItem>
