@@ -229,17 +229,9 @@ export default function PortalApp({ initial }: { initial: PortalData }) {
 
         {chart && tab === "grocery" && <GroceryTab chart={chart} index={index} />}
 
-        {tab === "profile" && (
-          <div className="px-4 py-4">
-            <ProfileTab data={data} onSignOut={logout} />
-          </div>
-        )}
+        {tab === "profile" && <ProfileTab data={data} onSignOut={logout} />}
 
-        {tab === "requests" && (
-          <div className="px-4 py-4">
-            <RequestsTab requests={data.requests} index={index} coachName={data.coach.name} onCancel={cancelRequest} />
-          </div>
-        )}
+        {chart && tab === "requests" && <RequestsTab requests={data.requests} index={index} coachName={data.coach.name} onCancel={cancelRequest} />}
       </div>
 
       <TabBar tab={tab} onChange={setTab} pending={pending.length} />
