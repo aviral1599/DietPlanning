@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Chip, ChipGroup, Modal, Toggle } from "@/components/foodbank/ui";
+import { Search, X } from "lucide-react";
+import { DishDialog, Field, NutrientTile, PickChip, Select, Switch, Tag, UnitInput } from "./edit/fields";
 import { computeDish, formatPortion, scaled } from "@/lib/foodbank/bank";
 import { INGREDIENT_MAP } from "@/lib/foodbank/bank";
 import { cookedNote } from "@/lib/foodbank/cooked";
-import { CUISINE_LABELS, NUTRIENT_KEYS, NUTRIENT_META, ROLE_LABELS, type Cuisine, type Dish, type DishRole, type DishTag, type Nutrients } from "@/lib/foodbank/types";
+import { CUISINE_LABELS, NUTRIENT_KEYS, NUTRIENT_META, ROLE_LABELS, tagLabel, type Cuisine, type Dish, type DishRole, type DishTag, type Nutrients } from "@/lib/foodbank/types";
 import { DIET_TYPE_LABELS, MEAL_TIMES, MEAL_TIME_LABELS, type DietType, type MealTime } from "@/lib/types";
 
 const STYLE_TAGS: { value: DishTag; label: string }[] = [
@@ -107,179 +108,232 @@ export default function CustomDishEditor({
     }
   };
 
+  const conditionOptions = CONDITIONS.map((c) => ({ value: c, label: DIET_TYPE_LABELS[c] }));
+
   return (
-    <Modal
-      open
+    <DishDialog
       onClose={onClose}
       title={editId ? "Edit custom dish" : "New custom dish"}
-      wide
       footer={
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-red-600">{error}</span>
           <div className="flex gap-2">
-            <button className="btn-ghost" onClick={onClose}>Cancel</button>
-            <button className="btn-primary" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save dish"}</button>
+            <button className="btn btn-subtle" onClick={onClose}>Cancel</button>
+            <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save dish"}</button>
           </div>
         </div>
       }
     >
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div className="space-y-4 lg:col-span-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="dn">Dish name</label>
-              <input id="dn" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ragi Mudde" />
-            </div>
-            <div>
-              <label className="label" htmlFor="dl">Local name (optional)</label>
-              <input id="dl" className="input" value={local} onChange={(e) => setLocal(e.target.value)} />
-            </div>
-            <div>
-              <label className="label" htmlFor="dr">Category</label>
-              <select id="dr" className="input" value={role} onChange={(e) => setRole(e.target.value as DishRole)}>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-6">
+          <Field label="Dish name" htmlFor="dn">
+            <input id="dn" className="input h-10" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ragi Mudde" />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Local name (optional)" htmlFor="dl">
+              <input id="dl" className="input h-10" value={local} onChange={(e) => setLocal(e.target.value)} placeholder="e.g. Kothimbir vadi" />
+            </Field>
+            <Field label="Region (optional)" htmlFor="dreg">
+              <input id="dreg" className="input h-10" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="e.g. Karnataka" />
+            </Field>
+            <Field label="Category" htmlFor="dr">
+              <Select id="dr" value={role} onChange={(e) => setRole(e.target.value as DishRole)}>
                 {(Object.keys(ROLE_LABELS) as DishRole[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="dc">Cuisine</label>
-              <select id="dc" className="input" value={cuisine} onChange={(e) => setCuisine(e.target.value as Cuisine)}>
+              </Select>
+            </Field>
+            <Field label="Cuisine" htmlFor="dc">
+              <Select id="dc" value={cuisine} onChange={(e) => setCuisine(e.target.value as Cuisine)}>
                 {(Object.keys(CUISINE_LABELS) as Cuisine[]).map((c) => <option key={c} value={c}>{CUISINE_LABELS[c]}</option>)}
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="label" htmlFor="dreg">Region (optional)</label>
-            <input id="dreg" className="input" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="e.g. Karnataka" />
-          </div>
-          <div>
-            <div className="label">Suitable meal times</div>
-            <ChipGroup options={MEAL_TIMES.map((m) => ({ value: m, label: MEAL_TIME_LABELS[m] }))} value={slots} onChange={setSlots} />
+              </Select>
+            </Field>
           </div>
 
+          <ChipField
+            label="Suitable meal times"
+            options={MEAL_TIMES.map((m) => ({ value: m, label: MEAL_TIME_LABELS[m] }))}
+            value={slots}
+            onChange={setSlots}
+          />
+
           <div>
-            <div className="label">Portion unit</div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-              <input className="input col-span-1 sm:col-span-2" value={unit.label} onChange={(e) => setUnit({ ...unit, label: e.target.value })} placeholder="katori" aria-label="Unit (singular)" />
-              <input className="input col-span-2 sm:col-span-2" value={unit.plural} onChange={(e) => setUnit({ ...unit, plural: e.target.value })} placeholder="katoris" aria-label="Unit (plural)" />
-              <input className="input sm:col-span-2" value={unit.note ?? ""} onChange={(e) => setUnit({ ...unit, note: e.target.value })} placeholder="≈150 g cooked" aria-label="Unit note" />
+            <div className="mb-3 text-sm font-medium text-np-fg">Portion unit</div>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Unit" htmlFor="du">
+                <input id="du" className="input h-10" value={unit.label} onChange={(e) => setUnit({ ...unit, label: e.target.value })} placeholder="katori" />
+              </Field>
+              <Field label="Plural" htmlFor="dup">
+                <input id="dup" className="input h-10" value={unit.plural} onChange={(e) => setUnit({ ...unit, plural: e.target.value })} placeholder="katoris" />
+              </Field>
+              <Field label="Note" htmlFor="dun">
+                <input id="dun" className="input h-10" value={unit.note ?? ""} onChange={(e) => setUnit({ ...unit, note: e.target.value })} placeholder="≈150 g cooked" />
+              </Field>
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-3">
               {(["default", "step", "min", "max"] as const).map((k) => (
-                <label key={k} className="text-[10px] uppercase text-slate-400">
-                  {k}
-                  <input type="number" step="0.5" min="0" className="input mt-0.5 py-1" value={unit[k]} onChange={(e) => setUnit({ ...unit, [k]: Number(e.target.value) })} />
-                </label>
+                <Field key={k} label={k.charAt(0).toUpperCase() + k.slice(1)} htmlFor={`du-${k}`}>
+                  <UnitInput id={`du-${k}`} type="number" step="0.5" min="0" value={unit[k]} onChange={(e) => setUnit({ ...unit, [k]: Number(e.target.value) })} />
+                </Field>
               ))}
             </div>
           </div>
 
           <div>
-            <div className="mb-1 flex items-center justify-between">
-              <div className="label mb-0">Ingredients per 1 {unit.label || "unit"} (raw weight)</div>
-              <Toggle checked={manual} onChange={setManual} label={<span className="text-xs">Enter nutrition manually</span>} />
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-medium text-np-fg">Ingredients per 1 {unit.label || "unit"} (raw weight)</div>
+              <Switch checked={manual} onChange={setManual} label="Enter nutrition manually" />
             </div>
             {!manual && (
               <>
                 <div className="relative">
-                  <input className="input" placeholder="Add ingredient — search e.g. moong, ghee, spinach" value={search} onChange={(e) => setSearch(e.target.value)} />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-np-fg" strokeWidth={1.67} />
+                  <input
+                    className="input h-10 pl-9"
+                    placeholder="Search to add an ingredient, e.g. moong, ghee, spinach"
+                    aria-label="Add an ingredient"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
                   {matches.length > 0 && (
-                    <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+                    <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-np-line bg-white py-1 shadow-lg">
                       {matches.map((i) => (
-                        <button key={i.key} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => { setIngredients({ ...ingredients, [i.key]: 10 }); setSearch(""); }}>
-                          <span>{i.name}</span>
-                          <span className="text-[10px] text-slate-400">{Math.round(i.per100.kcal)} kcal/100 g</span>
+                        <button key={i.key} className="flex w-full justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-np-fill" onClick={() => { setIngredients({ ...ingredients, [i.key]: 10 }); setSearch(""); }}>
+                          <span className="text-np-fg">{i.name}</span>
+                          <span className="text-xs text-np-muted">{Math.round(i.per100.kcal)} kcal/100 g</span>
                         </button>
                       ))}
                     </div>
                   )}
                 </div>
-                <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+                <ul className="mt-3 divide-y divide-np-line rounded-xl border border-np-line">
                   {Object.entries(ingredients).map(([k, g]) => {
                     const ing = INGREDIENT_MAP[k];
                     return (
-                      <li key={k} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                        <span className="flex-1 text-slate-700">
-                          {ing?.name ?? k}
-                          {cookedNote(k, g) && <span className="ml-1 text-[11px] text-slate-400">(raw · {cookedNote(k, g)})</span>}
-                        </span>
-                        <input type="number" min="0" step="1" className="input w-20 py-1 text-right" value={g} onChange={(e) => setIngredients({ ...ingredients, [k]: Number(e.target.value) })} aria-label={`${ing?.name} grams`} />
-                        <span className="w-6 text-xs text-slate-400">{ing?.liquid ? "ml" : "g"}</span>
-                        <button className="text-slate-300 hover:text-red-600" onClick={() => { const n = { ...ingredients }; delete n[k]; setIngredients(n); }} aria-label={`Remove ${ing?.name}`}>×</button>
+                      <li key={k} className="flex items-center gap-2 px-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm text-np-fg">{ing?.name ?? k}</div>
+                          {cookedNote(k, g) && <div className="text-xs text-np-muted">Raw weight · {cookedNote(k, g)}</div>}
+                        </div>
+                        <UnitInput
+                          className="w-[88px] shrink-0"
+                          type="number"
+                          min="0"
+                          step="1"
+                          unit={ing?.liquid ? "ml" : "g"}
+                          value={g}
+                          onChange={(e) => setIngredients({ ...ingredients, [k]: Number(e.target.value) })}
+                          aria-label={`${ing?.name} grams`}
+                        />
+                        <button
+                          className="flex size-8 shrink-0 items-center justify-center rounded-md text-np-fg hover:bg-np-fill hover:text-red-600"
+                          onClick={() => { const n = { ...ingredients }; delete n[k]; setIngredients(n); }}
+                          aria-label={`Remove ${ing?.name}`}
+                        >
+                          <X className="size-4" strokeWidth={1.67} />
+                        </button>
                       </li>
                     );
                   })}
-                  {Object.keys(ingredients).length === 0 && <li className="px-3 py-4 text-center text-xs text-slate-400">No ingredients yet</li>}
+                  {Object.keys(ingredients).length === 0 && <li className="px-3 py-6 text-center text-sm text-np-muted">No ingredients yet</li>}
                 </ul>
               </>
             )}
             {manual && (
-              <div className="grid grid-cols-3 gap-2">
-                {NUTRIENT_KEYS.map((k) => (
-                  <label key={k} className="text-[10px] uppercase text-slate-400">
-                    {NUTRIENT_META[k].label} ({NUTRIENT_META[k].unit})
-                    <input type="number" min="0" step="0.1" className="input mt-0.5 py-1" value={manualVals[k] ?? ""} onChange={(e) => setManualVals({ ...manualVals, [k]: e.target.value })} />
-                  </label>
-                ))}
-                <p className="col-span-3 text-[11px] text-slate-400">Values per 1 {unit.label || "unit"} — e.g. from a product label.</p>
-              </div>
+              <>
+                <div className="grid grid-cols-3 gap-3">
+                  {NUTRIENT_KEYS.map((k) => (
+                    <Field key={k} label={NUTRIENT_META[k].label} htmlFor={`mv-${k}`}>
+                      <UnitInput
+                        id={`mv-${k}`}
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        unit={NUTRIENT_META[k].unit}
+                        value={manualVals[k] ?? ""}
+                        onChange={(e) => setManualVals({ ...manualVals, [k]: e.target.value })}
+                      />
+                    </Field>
+                  ))}
+                </div>
+                <p className="mt-3 text-xs text-np-muted">Values per 1 {unit.label || "unit"}, e.g. from a product label.</p>
+              </>
             )}
           </div>
 
-          <div>
-            <div className="label">Tags</div>
-            <ChipGroup tone="amber" options={STYLE_TAGS} value={tags} onChange={setTags} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="gi">Glycaemic index</label>
-              <select id="gi" className="input" value={gi} onChange={(e) => setGi(e.target.value)}>
+          <ChipField label="Tags" options={STYLE_TAGS} value={tags} onChange={setTags} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Glycaemic index" htmlFor="gi">
+              <Select id="gi" value={gi} onChange={(e) => setGi(e.target.value)}>
                 <option value="">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="fq">How often in plans</label>
-              <select id="fq" className="input" value={freq} onChange={(e) => setFreq(e.target.value)}>
+              </Select>
+            </Field>
+            <Field label="How often in plans" htmlFor="fq">
+              <Select id="fq" value={freq} onChange={(e) => setFreq(e.target.value)}>
                 <option value="daily">Daily staple</option><option value="regular">Regular (2–3×/week)</option><option value="weekly">Weekly</option><option value="occasional">Occasional treat</option>
-              </select>
-            </div>
+              </Select>
+            </Field>
           </div>
-          <div>
-            <div className="label">Especially good for</div>
-            <ChipGroup options={CONDITIONS.map((c) => ({ value: c, label: DIET_TYPE_LABELS[c] }))} value={goodFor} onChange={setGoodFor} />
-          </div>
-          <div>
-            <div className="label">Avoid for</div>
-            <ChipGroup tone="red" options={CONDITIONS.map((c) => ({ value: c, label: DIET_TYPE_LABELS[c] }))} value={avoidFor} onChange={setAvoidFor} />
-          </div>
-          <div>
-            <label className="label" htmlFor="mt">Method</label>
-            <textarea id="mt" className="input min-h-[70px]" value={method} onChange={(e) => setMethod(e.target.value)} placeholder="Short cooking instructions for the client" />
-          </div>
+          <ChipField label="Especially good for" options={conditionOptions} value={goodFor} onChange={setGoodFor} />
+          <ChipField label="Avoid for" options={conditionOptions} value={avoidFor} onChange={setAvoidFor} danger />
+          <Field label="Method" htmlFor="mt">
+            <textarea id="mt" className="input min-h-[88px]" value={method} onChange={(e) => setMethod(e.target.value)} placeholder="Short cooking instructions for the client" />
+          </Field>
         </div>
 
-        <div className="lg:col-span-2">
-          <div className="sticky top-0 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Live nutrition — {formatPortion(preview, unit.default)}</div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+        <div>
+          <div className="sticky top-0 rounded-[20px] bg-np-page p-4">
+            <div className="text-xs text-np-muted">Live nutrition · {formatPortion(preview, unit.default)}</div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
               {NUTRIENT_KEYS.map((k) => (
-                <div key={k} className="rounded-lg bg-white px-2.5 py-1.5">
-                  <div className="text-[10px] uppercase text-slate-400">{NUTRIENT_META[k].label}</div>
-                  <div className="text-sm font-semibold tabular-nums text-slate-800">
-                    {k === "kcal" || NUTRIENT_META[k].unit !== "g" ? Math.round(portion[k]) : portion[k].toFixed(1)}
-                    <span className="ml-0.5 text-[10px] font-normal text-slate-400">{NUTRIENT_META[k].unit}</span>
-                  </div>
-                </div>
+                <NutrientTile
+                  key={k}
+                  label={NUTRIENT_META[k].label}
+                  value={k === "kcal" || NUTRIENT_META[k].unit !== "g" ? Math.round(portion[k]) : portion[k].toFixed(1)}
+                  unit={NUTRIENT_META[k].unit}
+                />
               ))}
             </div>
-            <div className="mt-3 flex flex-wrap gap-1">
-              {preview.diet.vegetarian ? <Chip size="sm" tone="brand">Vegetarian</Chip> : <Chip size="sm" tone="red">Non-veg / egg</Chip>}
-              {preview.diet.vegan && <Chip size="sm" tone="brand">Vegan</Chip>}
-              {preview.diet.jain && <Chip size="sm" tone="brand">Jain</Chip>}
-              {preview.autoTags.map((t) => <Chip key={t} size="sm" tone="amber">{t.replace(/-/g, " ")}</Chip>)}
-              {preview.allergens.map((a) => <Chip key={a} size="sm" tone="red">{a}</Chip>)}
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {preview.diet.vegetarian ? <Tag tone="lime">Vegetarian</Tag> : <Tag tone="red">Non-veg / egg</Tag>}
+              {preview.diet.vegan && <Tag tone="lime">Vegan</Tag>}
+              {preview.diet.jain && <Tag tone="lime">Jain</Tag>}
+              {preview.autoTags.map((t) => <Tag key={t} tone={t === "ir-friendly" ? "amber" : "neutral"}>{tagLabel(t)}</Tag>)}
+              {preview.allergens.map((a) => <Tag key={a} tone="red">{a}</Tag>)}
             </div>
-            <p className="mt-3 text-[11px] text-slate-400">Diet suitability, allergens and nutrition tags are derived automatically from the ingredients.</p>
+            <p className="mt-3 text-xs text-np-muted">Diet suitability, allergens and nutrition tags are derived automatically from the ingredients.</p>
           </div>
         </div>
       </div>
-    </Modal>
+    </DishDialog>
+  );
+}
+
+/** Labelled multi-select chip row (same selection logic as the shared ChipGroup). */
+function ChipField<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  danger,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T[];
+  onChange: (v: T[]) => void;
+  danger?: boolean;
+}) {
+  return (
+    <div>
+      <div className="mb-2 text-xs font-medium text-np-fg">{label}</div>
+      <div className="flex flex-wrap gap-2">
+        {options.map((o) => {
+          const on = value.includes(o.value);
+          return (
+            <PickChip key={o.value} danger={danger} active={on} onClick={() => onChange(on ? value.filter((v) => v !== o.value) : [...value, o.value])}>
+              {o.label}
+            </PickChip>
+          );
+        })}
+      </div>
+    </div>
   );
 }
