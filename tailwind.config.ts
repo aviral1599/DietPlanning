@@ -26,6 +26,25 @@ const config: Config = {
           900: "#0f4735",
           950: "#04281e",
         },
+        // Nutritionist workspace palette (Figma "Diet App" · Nutritionist components).
+        np: {
+          page: "#f6f6f6", // page background
+          fg: "#0a0a0a", // foreground text
+          primary: "#171717", // primary buttons, active nav
+          muted: "#737373", // muted text
+          subtle: "#a5a5a5", // placeholder text
+          line: "#e5e5e5", // borders, dividers, input stroke
+          fill: "#f0f0f0", // subtle fills: neutral tags, icon buttons
+          neutral: "#ececec", // client avatar
+          "neutral-fg": "#525252",
+          lime: "#e7fd99", // lime tags, coach avatar, brand mark
+          "lime-fg": "#4d5b14",
+          brand: "#c5eb38", // sign-in brand panel
+          "pending-bg": "#fef3c7",
+          "pending-fg": "#92400e",
+          amber: "#f59e0b",
+          green: "#65a30d",
+        },
         accent: {
           500: "#e2622a",
           600: "#c94f1c",
