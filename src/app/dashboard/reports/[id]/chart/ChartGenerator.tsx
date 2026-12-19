@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { Chip, ChipGroup, Toggle } from "@/components/foodbank/ui";
 import { INGREDIENTS } from "@/lib/foodbank/ingredients";
 import { WEEKDAYS, nextMonday, type ChartPrefs, type ChartProfile } from "@/lib/foodbank/engine";
 import { CUISINE_SHORT, type Cuisine, type Dish, type DishTag } from "@/lib/foodbank/types";
 import type { DietPreference } from "@/lib/types";
 import FoodSelector from "./FoodSelector";
+import { BusyLabel, DateField, ExclusionSearch, FieldLabel, Stepper } from "./generator/parts";
 
 const FOCUS: { value: DishTag; label: string }[] = [
   { value: "ir-friendly", label: "Insulin-friendly" },
@@ -93,34 +95,7 @@ export default function ChartGenerator({
   const ingName = (k: string) => INGREDIENTS.find((i) => i.key === k)?.name ?? k;
   const dishName = (k: string) => dishes.find((d) => d.id === k)?.name ?? k;
 
-  const steps = (
-    <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Steps">
-      {(
-        [
-          [1, "Plan settings"],
-          [2, "Choose foods"],
-        ] as const
-      ).map(([n, label], i) => (
-        <li key={n} className="flex items-center gap-2">
-          {i > 0 && <span className="h-px w-6 bg-slate-300" aria-hidden="true" />}
-          <button
-            type="button"
-            onClick={() => setStep(n)}
-            aria-current={step === n ? "step" : undefined}
-            className={`flex items-center gap-2 rounded-full px-3 py-1 font-medium ${step === n ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-          >
-            <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${step === n ? "bg-white text-slate-900" : "bg-white text-slate-500"}`}>{n}</span>
-            {label}
-            {n === 2 && (preferred.length > 0 || exDish.length > 0) && (
-              <span className={`text-[11px] ${step === n ? "text-slate-300" : "text-slate-400"}`}>
-                ★{preferred.length} ✕{exDish.length}
-              </span>
-            )}
-          </button>
-        </li>
-      ))}
-    </ol>
-  );
+  const steps = <Stepper step={step} onStep={setStep} included={preferred.length} excluded={exDish.length} />;
 
   if (step === 2) {
     return (
@@ -138,14 +113,15 @@ export default function ChartGenerator({
             setExDish(e);
           }}
         />
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-np-line pt-5">
           <button className="btn-primary" disabled={busy} onClick={() => onSubmit(collect())}>
-            {busy ? "Building plan…" : submitLabel}
+            <BusyLabel busy={busy}>{submitLabel}</BusyLabel>
           </button>
-          <button className="btn-ghost" onClick={() => setStep(1)} disabled={busy}>
-            ← Back to settings
+          <button className="btn-secondary" onClick={() => setStep(1)} disabled={busy}>
+            <ArrowLeft size={16} strokeWidth={1.67} aria-hidden="true" />
+            Back to settings
           </button>
-          <span className="text-xs text-slate-400">Included foods are used often but still rotated; excluded foods never appear.</span>
+          <span className="text-xs text-np-subtle">Included foods are used often but still rotated; excluded foods never appear.</span>
         </div>
       </div>
     );
@@ -154,9 +130,9 @@ export default function ChartGenerator({
   return (
     <div className="space-y-5">
       {steps}
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="flex flex-wrap gap-x-6 gap-y-5">
         <div>
-          <div className="label">Duration</div>
+          <FieldLabel>Duration</FieldLabel>
           <ChipGroup
             single
             options={[
@@ -169,83 +145,60 @@ export default function ChartGenerator({
           />
         </div>
         <div>
-          <label className="label" htmlFor="startDate">Start date</label>
-          <input id="startDate" type="date" className="input max-w-[200px]" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <FieldLabel htmlFor="startDate">Start date</FieldLabel>
+          <DateField id="startDate" value={startDate} onChange={setStartDate} />
         </div>
-      </div>
-
-      <div>
-        <div className="label">Preferred cuisines <span className="font-normal normal-case text-slate-400">(none = mix of everything)</span></div>
-        <ChipGroup
-          tone="blue"
-          options={(Object.keys(CUISINE_SHORT) as Cuisine[]).map((c) => ({ value: c, label: CUISINE_SHORT[c] }))}
-          value={cuisines}
-          onChange={setCuisines}
-        />
+        <div className="min-w-[280px] flex-1">
+          <FieldLabel hint="None = mix of everything">Preferred cuisines</FieldLabel>
+          <ChipGroup
+            options={(Object.keys(CUISINE_SHORT) as Cuisine[]).map((c) => ({ value: c, label: CUISINE_SHORT[c] }))}
+            value={cuisines}
+            onChange={setCuisines}
+          />
+        </div>
       </div>
 
       {dietPreference === "non-vegetarian" && (
         <div>
-          <div className="label">Non-veg days</div>
+          <FieldLabel hint="Chicken / fish / mutton appear only on these days; eggs any day">Non-veg days</FieldLabel>
           <div className="flex flex-wrap gap-1.5">
             {WEEKDAYS.map((w, i) => (
-              <Chip key={w} tone="red" active={nonVegDays.includes(i)} onClick={() => setNonVegDays(nonVegDays.includes(i) ? nonVegDays.filter((x) => x !== i) : [...nonVegDays, i])}>
+              <Chip key={w} active={nonVegDays.includes(i)} onClick={() => setNonVegDays(nonVegDays.includes(i) ? nonVegDays.filter((x) => x !== i) : [...nonVegDays, i])}>
                 {w}
               </Chip>
             ))}
           </div>
-          <p className="mt-1 text-xs text-slate-400">Chicken / fish / mutton appear only on these days; eggs any day.</p>
         </div>
       )}
 
-      <div className="grid gap-5 md:grid-cols-2">
-        <div>
-          <div className="label">Focus on</div>
+      <div className="flex flex-col gap-5 lg:flex-row lg:gap-10">
+        <div className="min-w-0 flex-1">
+          <FieldLabel>Focus on</FieldLabel>
           <ChipGroup options={FOCUS} value={focusTags} onChange={setFocus} />
         </div>
-        <div>
-          <div className="label">Avoid</div>
-          <ChipGroup tone="red" options={AVOID} value={avoidTags} onChange={setAvoid} />
+        <div className="lg:max-w-[380px] lg:shrink-0">
+          <FieldLabel>Avoid</FieldLabel>
+          <ChipGroup options={AVOID} value={avoidTags} onChange={setAvoid} />
         </div>
       </div>
 
       <div>
-        <div className="label">Exclude ingredients or dishes <span className="font-normal normal-case text-slate-400">(dislikes, intolerances)</span></div>
-        <div className="relative">
-          <input className="input" placeholder="Type to search — e.g. brinjal, mushroom, poha" value={search} onChange={(e) => setSearch(e.target.value)} />
-          {matches.length > 0 && (
-            <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
-              {matches.map((m) => (
-                <button
-                  key={`${m.kind}:${m.key}`}
-                  className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-slate-50"
-                  onClick={() => {
-                    if (m.kind === "ing") setExIng([...exIng, m.key]);
-                    else setExDish([...exDish, m.key]);
-                    setSearch("");
-                  }}
-                >
-                  <span>{m.label}</span>
-                  <span className="text-[10px] uppercase text-slate-400">{m.kind === "ing" ? "ingredient" : "dish"}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        {(exIng.length > 0 || exDish.length > 0) && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {exIng.map((k) => (
-              <Chip key={k} tone="red" onRemove={() => setExIng(exIng.filter((x) => x !== k))}>
-                no {ingName(k)}
-              </Chip>
-            ))}
-            {exDish.map((k) => (
-              <Chip key={k} tone="amber" onRemove={() => setExDish(exDish.filter((x) => x !== k))}>
-                no {dishName(k)}
-              </Chip>
-            ))}
-          </div>
-        )}
+        <FieldLabel hint="Dislikes, intolerances">Exclude ingredients or dishes</FieldLabel>
+        <ExclusionSearch
+          search={search}
+          onSearch={setSearch}
+          matches={matches}
+          tokens={[
+            ...exIng.map((k) => ({ kind: "ing" as const, key: k, label: ingName(k) })),
+            ...exDish.map((k) => ({ kind: "dish" as const, key: k, label: dishName(k) })),
+          ]}
+          onPick={(m) => {
+            if (m.kind === "ing") setExIng([...exIng, m.key]);
+            else setExDish([...exDish, m.key]);
+            setSearch("");
+          }}
+          onRemove={(t) => (t.kind === "ing" ? setExIng(exIng.filter((x) => x !== t.key)) : setExDish(exDish.filter((x) => x !== t.key)))}
+        />
       </div>
 
       <div className="flex flex-wrap gap-6">
@@ -253,19 +206,19 @@ export default function ChartGenerator({
         <Toggle checked={bt} onChange={setBt} label="Bedtime drink" />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-np-line pt-5">
         <button className="btn-primary" disabled={busy} onClick={() => setStep(2)}>
-          Next: choose foods →
+          Next: choose foods
         </button>
         <button className="btn-secondary" disabled={busy} onClick={() => onSubmit(collect())}>
-          {busy ? "Building plan…" : `Skip and ${submitLabel.charAt(0).toLowerCase()}${submitLabel.slice(1)}`}
+          <BusyLabel busy={busy}>{`Skip and ${submitLabel.charAt(0).toLowerCase()}${submitLabel.slice(1)}`}</BusyLabel>
         </button>
         {onCancel && (
-          <button className="btn-ghost" onClick={onCancel} disabled={busy}>
+          <button className="btn-secondary" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
         )}
-        <span className="text-xs text-slate-400">Diet preference, allergies and condition from the assessment are always respected.</span>
+        <span className="text-xs text-np-subtle">Diet preference, allergies and condition from the assessment are always respected.</span>
       </div>
     </div>
   );

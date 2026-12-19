@@ -9,7 +9,7 @@ export default function GroceryTab({ chart, index }: { chart: ChartDTO; index: R
   return (
     <div className="card p-4">
       <h2 className="mb-3 text-lg font-bold text-slate-900">Grocery list</h2>
-      <GroceryList days={chart.days} index={index} storageKey={`nutriplan:grocery:${chart.id}:${chart.version}`} />
+      <GroceryList look="classic" days={chart.days} index={index} storageKey={`nutriplan:grocery:${chart.id}:${chart.version}`} />
     </div>
   );
 }

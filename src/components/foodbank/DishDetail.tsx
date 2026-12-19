@@ -33,16 +33,16 @@ export default function DishDetail({
         <DietMark dish={dish} size={14} />
         <span className="font-semibold text-slate-900">{dish.name}</span>
         {dish.local && <span className="text-slate-400">· {dish.local}</span>}
-        {dish.custom && !dish.hidden && !dish.replaces && <Chip size="sm" tone="blue">Custom</Chip>}
-        {dish.hidden && <Chip size="sm" tone="amber">Customised for this client</Chip>}
-        {dish.replaces && dish.replaceActive && <Chip size="sm" tone="blue">My version</Chip>}
+        {dish.custom && !dish.hidden && !dish.replaces && <Chip look="classic" size="sm" tone="blue">Custom</Chip>}
+        {dish.hidden && <Chip look="classic" size="sm" tone="amber">Customised for this client</Chip>}
+        {dish.replaces && dish.replaceActive && <Chip look="classic" size="sm" tone="blue">My version</Chip>}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Chip size="sm">{ROLE_LABELS[dish.role]}</Chip>
-        <Chip size="sm">{CUISINE_LABELS[dish.cuisine]}{dish.region ? ` · ${dish.region}` : ""}</Chip>
-        {dish.gi && <Chip size="sm" tone={dish.gi === "low" ? "brand" : dish.gi === "high" ? "red" : "amber"}>GI: {dish.gi}</Chip>}
+        <Chip look="classic" size="sm">{ROLE_LABELS[dish.role]}</Chip>
+        <Chip look="classic" size="sm">{CUISINE_LABELS[dish.cuisine]}{dish.region ? ` · ${dish.region}` : ""}</Chip>
+        {dish.gi && <Chip look="classic" size="sm" tone={dish.gi === "low" ? "brand" : dish.gi === "high" ? "red" : "amber"}>GI: {dish.gi}</Chip>}
         {dish.glPerUnit > 0 && (
-          <Chip
+          <Chip look="classic"
             size="sm"
             tone={glBand(dish.glPerUnit * u) === "low" ? "brand" : glBand(dish.glPerUnit * u) === "high" ? "red" : "amber"}
             title="Estimated glycaemic load of this portion (GI category × available carbohydrate). ≤10 low, 11–19 medium, ≥20 high."
@@ -51,7 +51,7 @@ export default function DishDetail({
           </Chip>
         )}
         {dish.allTags.map((t) => (
-          <Chip key={t} size="sm" tone={t === "ir-friendly" ? "amber" : "brand"}>{tagLabel(t)}</Chip>
+          <Chip look="classic" key={t} size="sm" tone={t === "ir-friendly" ? "amber" : "brand"}>{tagLabel(t)}</Chip>
         ))}
       </div>
 
@@ -86,7 +86,7 @@ export default function DishDetail({
           {Object.entries(dish.exchanges)
             .filter(([, v]) => (v ?? 0) * u >= 0.1)
             .map(([g, v]) => (
-              <Chip key={g} size="sm">
+              <Chip look="classic" key={g} size="sm">
                 {FOOD_GROUP_LABELS[g as FoodGroup]} × {(Math.round((v ?? 0) * u * 10) / 10).toString()}
               </Chip>
             ))}

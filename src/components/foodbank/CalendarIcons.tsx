@@ -48,3 +48,12 @@ export const KIND_STYLES = {
   water: { block: "border-sky-200 bg-sky-50 text-sky-900", dot: "bg-sky-400", chip: "text-sky-800" },
   note: { block: "border-amber-200 bg-amber-50 text-amber-900", dot: "bg-amber-400", chip: "text-amber-800" },
 } as const;
+
+/** Coach-side (redesigned) look per calendar item type. The client portal keeps KIND_STYLES. */
+export const COACH_KIND_STYLES = {
+  meal: { block: "border-transparent bg-np-lime text-np-lime-fg", dot: "bg-np-brand", chip: "text-np-lime-fg" },
+  exercise: { block: "border-transparent bg-orange-100 text-orange-900", dot: "bg-orange-400", chip: "text-orange-800" },
+  supplement: { block: "border-transparent bg-violet-100 text-violet-900", dot: "bg-violet-400", chip: "text-violet-800" },
+  water: { block: "border-transparent bg-sky-100 text-sky-900", dot: "bg-sky-400", chip: "text-sky-800" },
+  note: { block: "border-transparent bg-np-pending-bg text-np-pending-fg", dot: "bg-np-amber", chip: "text-np-pending-fg" },
+} as const;

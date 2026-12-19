@@ -44,6 +44,7 @@ const config: Config = {
           "pending-fg": "#92400e",
           amber: "#f59e0b",
           green: "#65a30d",
+          olive: "#7b8f26", // on-target bars and meters
         },
         accent: {
           500: "#e2622a",

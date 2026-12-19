@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import * as Dialog from "@radix-ui/react-dialog";
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, FilePlus2, Lock, Pencil, Plus, RefreshCw, Settings2, ShoppingCart, Trash2 } from "lucide-react";
 import GroceryList from "@/components/foodbank/GroceryList";
 import { RecipeContext } from "@/components/foodbank/RecipeEditor";
 import { useRecipeBank } from "@/components/foodbank/useRecipeBank";
-import { Icon } from "@/components/foodbank/CalendarIcons";
-import { Chip, Meter, Modal, Toggle } from "@/components/foodbank/ui";
+import { Meter, Modal, Toggle } from "@/components/foodbank/ui";
 import { chartPool, parseAllergies } from "@/lib/foodbank/bank";
 import { fmtDate, useDishes, type CustomDishRow } from "@/lib/foodbank/client";
 import { chartSummary, dayTotals, defaultPrefs, dishFitsProfile, MEAL_TIME_DEFAULTS, newUid, type ChartDay, type ChartPrefs, type ChartProfile, type PlanItem } from "@/lib/foodbank/engine";
@@ -35,17 +37,26 @@ import CopyToPanel, { type CopyOptions, type CopySource } from "./CopyToPanel";
 import ChartGenerator from "./ChartGenerator";
 import MealEditor, { type PendingRequest } from "./MealEditor";
 import WeekGrid, { type CellRef } from "./WeekGrid";
+import { Banner, ChartSkeleton, DownloadMenu, LoadError, MENU_CONTENT, MENU_ITEM, NoChartYet, SaveStatus, Toast, type SaveState } from "./shell/parts";
 
-type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 type View = "week" | "day" | "table";
 const VIEW_KEY = "nutriplan:chart-view";
 const KIND_DOT: Record<keyof CalendarFilter, string> = {
-  meal: "bg-brand-400",
-  exercise: "bg-orange-400",
-  supplement: "bg-violet-400",
-  water: "bg-sky-400",
-  note: "bg-amber-400",
+  meal: "bg-np-olive",
+  exercise: "bg-orange-600",
+  supplement: "bg-violet-600",
+  water: "bg-blue-500",
+  note: "bg-np-neutral-fg",
 };
+/** Static tag in the summary card (Figma: Nutritionist/Tag). */
+const TAG = {
+  slate: "bg-np-fill text-np-fg",
+  lime: "bg-np-lime text-np-lime-fg",
+  amber: "bg-np-pending-bg text-np-pending-fg",
+};
+function Tag({ tone = "slate", children }: { tone?: keyof typeof TAG; children: React.ReactNode }) {
+  return <span className={`inline-flex h-6 items-center whitespace-nowrap rounded-full px-2.5 text-xs ${TAG[tone]}`}>{children}</span>;
+}
 
 export default function ChartTab({ reportId, subject }: { reportId: string; subject: SubjectInfo }) {
   const [charts, setCharts] = useState<ChartDTO[] | null>(null);
@@ -62,6 +73,10 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
   const [conflict, setConflict] = useState(false);
   const [grocery, setGrocery] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Calendar
   const [view, setView] = useState<View>("week");
@@ -120,6 +135,7 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
   }, []);
 
   useEffect(() => {
+    setLoadError(false);
     (async () => {
       const [c, d, p] = await Promise.all([
         fetch(`/api/reports/${reportId}/charts`).then((r) => r.json()),
@@ -132,10 +148,10 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
       setPortalEnabled(!!p.portal?.enabled);
       if (!c.charts?.length) setMode("new");
       loadRequests();
-    })().catch(() => setError("Could not load diet charts."));
+    })().catch(() => setLoadError(true));
     const t = setInterval(loadRequests, 60_000);
     return () => clearInterval(t);
-  }, [reportId, loadRequests]);
+  }, [reportId, loadRequests, loadKey]);
 
   // ---- autosave queue (one request in flight, latest edits win) -------------
   const versionRef = useRef(0);
@@ -143,15 +159,21 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
   const inFlight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chartIdRef = useRef<string | null>(null);
+  const failedRef = useRef<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     versionRef.current = chart?.version ?? 0;
     chartIdRef.current = chart?.id ?? null;
   }, [chart?.id, chart?.version]);
+  useEffect(() => {
+    failedRef.current = null; // a failed save belongs to the chart it was made on
+  }, [chart?.id]);
 
   const flush = useCallback(async () => {
     if (inFlight.current || !pendingRef.current || !chartIdRef.current) return;
-    const patch = pendingRef.current;
+    // Edits from a save that failed ride along with the next one (newer edits win).
+    const patch = { ...(failedRef.current ?? {}), ...pendingRef.current };
+    failedRef.current = null;
     pendingRef.current = null;
     inFlight.current = true;
     setSaveState("saving");
@@ -166,6 +188,7 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
         setConflict(true);
         setSaveState("error");
       } else if (!res.ok) {
+        failedRef.current = patch;
         setSaveState("error");
       } else {
         versionRef.current = data.chart.version;
@@ -173,6 +196,7 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
         setSaveState("saved");
       }
     } catch {
+      failedRef.current = patch;
       setSaveState("error");
     } finally {
       inFlight.current = false;
@@ -189,6 +213,14 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
     },
     [flush]
   );
+
+  /** Send the edits from a failed save again (newer edits win). */
+  const retrySave = () => {
+    if (!failedRef.current) return;
+    pendingRef.current = pendingRef.current ?? {};
+    if (timer.current) clearTimeout(timer.current);
+    flush();
+  };
 
   const setDays = (days: ChartDay[]) => {
     setChart((c) => (c ? { ...c, days } : c));
@@ -290,6 +322,7 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
     setChart(c);
     setCharts((list) => (list ? [c, ...list.filter((x) => x.id !== c.id)] : [c]));
     versionRef.current = c.version;
+    failedRef.current = null;
     setConflict(false);
   };
 
@@ -412,7 +445,8 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
   };
 
   const deleteChart = async () => {
-    if (!chart || !confirm(`Delete “${chart.title}”? This cannot be undone.`)) return;
+    if (!chart) return;
+    setConfirmDelete(false);
     await fetch(`/api/charts/${chart.id}`, { method: "DELETE" });
     const rest = (charts ?? []).filter((c) => c.id !== chart.id);
     setCharts(rest);
@@ -621,21 +655,28 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
   }
 
   if (charts === null) {
-    return <div className="card p-10 text-center text-sm text-slate-400">Loading diet charts…</div>;
+    return loadError ? <LoadError onRetry={() => setLoadKey((k) => k + 1)} /> : <ChartSkeleton />;
   }
 
   if (mode !== "view" || !chart) {
+    if (!chart && mode === "new" && !creating && !busy) {
+      return <NoChartYet clientName={subject.clientName} onCreate={() => setCreating(true)} />;
+    }
     return (
       <div className="card p-6">
-        <h2 className="text-lg font-semibold text-slate-900">
+        <h2 className="text-lg font-medium tracking-[-0.01em] text-np-fg">
           {mode === "settings" ? "Regenerate with new settings" : "Create a diet chart"}
         </h2>
-        <p className="mb-5 mt-1 text-sm text-slate-500">
+        <p className="mb-5 mt-1 text-sm text-np-muted">
           Builds a day-by-day plan of real dishes from the food bank, sized to{" "}
-          <b>{subject.clientName}</b>’s targets and rotated so dishes don’t repeat too often.
+          <b className="font-medium text-np-fg">{subject.clientName}</b>’s targets and rotated so dishes don’t repeat too often.
           {mode === "settings" && " Locked dishes are kept."}
         </p>
-        {error && <div className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+        {error && (
+          <div className="mb-4">
+            <Banner tone="red">{error}</Banner>
+          </div>
+        )}
         <ChartGenerator
           initial={mode === "settings" ? chart?.prefs : newDefaults}
           dietPreference={subject.dietPreference}
@@ -645,233 +686,233 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
           busy={busy}
           submitLabel={mode === "settings" ? "Regenerate chart" : "Generate diet chart"}
           onSubmit={(prefs) => (mode === "settings" ? regenerate({ prefs }) : generate(prefs))}
-          onCancel={chart ? () => setMode("view") : undefined}
+          onCancel={chart ? () => setMode("view") : () => setCreating(false)}
         />
       </div>
     );
   }
 
+  const fmtLong = (iso: string) => fmtDate(iso, { day: "numeric", month: "short", year: "numeric" });
+  const navLabel =
+    view === "day" && curDay
+      ? `Day ${curDay.day + 1} · ${fmtDate(curDay.date, { weekday: "long", day: "numeric", month: "short" })}`
+      : weekDays.length
+        ? `${weeks > 1 ? `Week ${week + 1} · ` : ""}${fmtDate(weekDays[0].date, { day: "numeric" })} – ${fmtDate(weekDays[weekDays.length - 1].date, { day: "numeric", month: "short" })}`
+        : "";
+  const prevDisabled = view === "day" ? curIdx === 0 : week === 0;
+  const nextDisabled = view === "day" ? curIdx >= chart.days.length - 1 : week >= weeks - 1;
+  const copyDayOf = (d: number) => {
+    const day = chart.days.find((x) => x.day === d);
+    return `Day ${d + 1}${day ? ` · ${fmtDate(day.date, { weekday: "long", day: "numeric", month: "short" })}` : ""}`;
+  };
+  const copyTitle = !copyReq ? "" : copyReq.source.kind === "day" ? "Copy a whole day" : "Copy to other days or meals";
+  const copySub = !copyReq
+    ? ""
+    : copyReq.source.kind === "day"
+      ? copyDayOf(copyReq.source.day)
+      : (() => {
+          const d = chart.days.find((x) => x.day === copyReq.source.day);
+          return `${MEAL_TIME_LABELS[(copyReq.source as { meal: MealTime }).meal]} · Day ${copyReq.source.day + 1}${d ? ` (${fmtDate(d.date)})` : ""}`;
+        })();
+  const moreItems: { label: string; icon: typeof RefreshCw; run: () => void; disabled?: boolean }[] = [
+    { label: busy ? "Regenerating…" : "Regenerate whole chart", icon: RefreshCw, run: () => regenerate({}), disabled: busy },
+    { label: "Chart settings", icon: Settings2, run: () => setMode("settings") },
+    { label: "Grocery list", icon: ShoppingCart, run: () => setGrocery(true) },
+    { label: `Copy day ${curIdx + 1} to other days`, icon: Copy, run: () => openCopyDay(curIdx) },
+    { label: "New chart", icon: FilePlus2, run: () => setMode("new") },
+  ];
+
   return (
     <RecipeContext.Provider value={recipeActions}>
     <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="card flex flex-wrap items-center gap-3 p-3">
+      {/* Chart header (Figma: Diet chart · Week) */}
+      <div className="card flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
         <div className="min-w-0 flex-1">
-          <input
-            className="w-full rounded-md border border-transparent bg-transparent px-1 text-lg font-semibold text-slate-900 hover:border-slate-200 focus:border-brand-400 focus:outline-none"
-            value={chart.title}
-            onChange={(e) => {
-              setChart({ ...chart, title: e.target.value });
-              queueSave({ title: e.target.value });
-            }}
-            aria-label="Chart title"
-          />
-          <div className="px-1 text-xs text-slate-500">
-            {fmtDate(chart.startDate, { day: "numeric", month: "short", year: "numeric" })} –{" "}
-            {chart.days.length ? fmtDate(chart.days[chart.days.length - 1].date, { day: "numeric", month: "short", year: "numeric" }) : ""} ·{" "}
-            {chart.days.length} days ·{" "}
-            <span className={saveState === "error" ? "text-red-600" : "text-slate-400"}>
-              {saveState === "saving" ? "Saving…" : saveState === "dirty" ? "Unsaved changes" : saveState === "error" ? "Save failed" : "All changes saved"}
+          <label className="group flex max-w-full items-center gap-1.5">
+            <span className="inline-grid min-w-0 max-w-full">
+              <span aria-hidden="true" className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre px-1 text-base font-medium">
+                {chart.title || " "}
+              </span>
+              <input
+                size={1}
+                className="col-start-1 row-start-1 w-full min-w-[4rem] rounded-md border border-transparent bg-transparent px-1 text-base font-medium text-np-fg outline-none transition hover:border-np-line focus:border-np-fg"
+                value={chart.title}
+                onChange={(e) => {
+                  setChart({ ...chart, title: e.target.value });
+                  queueSave({ title: e.target.value });
+                }}
+                aria-label="Chart title"
+              />
             </span>
+            <Pencil className="size-3.5 shrink-0 text-np-subtle transition group-hover:text-np-fg" strokeWidth={1.67} aria-hidden="true" />
+          </label>
+          <div className="mt-0.5 px-1 text-xs text-np-muted">
+            {fmtLong(chart.startDate)} – {chart.days.length ? fmtLong(chart.days[chart.days.length - 1].date) : ""} · {chart.days.length} days
           </div>
         </div>
-        {charts.length > 1 && (
-          <select
-            className="input w-auto py-1.5 text-xs"
-            value={chart.id}
-            onChange={(e) => {
-              const c = charts.find((x) => x.id === e.target.value);
-              if (c) {
-                setChart(c);
-                setWeek(0);
-                setSel(null);
-              }
-            }}
-            aria-label="Choose chart"
-          >
-            {charts.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title} · {fmtDate(c.startDate, { day: "numeric", month: "short" })}
-              </option>
-            ))}
-          </select>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          <Toggle
-            checked={chart.shared}
-            onChange={toggleShare}
-            label={<span className="text-xs font-medium">{chart.shared ? "Shared with client" : "Share with client"}</span>}
-          />
-          <a className="btn-accent px-3 py-1.5 text-xs" href={`/api/charts/${chart.id}/pdf`} target="_blank" rel="noopener noreferrer">
-            <Icon name="download" className="h-3.5 w-3.5" /> PDF
-          </a>
-          <div className="relative">
-            <button
-              className="btn-secondary px-2.5 py-1.5 text-xs"
-              onClick={() => setMenuOpen((o) => !o)}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-            >
-              <Icon name="more" className="h-4 w-4" /> More
-            </button>
-            {menuOpen && (
-              <>
-                <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-                <div role="menu" className="absolute right-0 top-full z-40 mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-lg">
-                  {[
-                    { label: busy ? "Regenerating…" : "Regenerate whole chart", run: () => regenerate({}), disabled: busy },
-                    { label: "Chart settings", run: () => setMode("settings") },
-                    { label: "Grocery list", run: () => setGrocery(true) },
-                    { label: `Copy day ${curIdx + 1} to other days`, run: () => openCopyDay(curIdx) },
-                  ].map((it) => (
-                    <button
-                      key={it.label}
-                      role="menuitem"
-                      disabled={it.disabled}
-                      className="block w-full rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        it.run();
-                      }}
-                    >
-                      {it.label}
-                    </button>
-                  ))}
-                  <a role="menuitem" className="block rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100" href={`/api/charts/${chart.id}/export`} onClick={() => setMenuOpen(false)}>
-                    Export Excel
-                  </a>
-                  <button
-                    role="menuitem"
-                    className="block w-full rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-slate-100"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setMode("new");
-                    }}
-                  >
-                    New chart
-                  </button>
-                  <div className="my-1 border-t border-slate-100" />
-                  <button
-                    role="menuitem"
-                    className="block w-full rounded-lg px-3 py-2 text-left text-red-600 hover:bg-red-50"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      deleteChart();
-                    }}
-                  >
-                    Delete chart
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {charts.length > 1 && (
+            <div className="relative">
+              <select
+                className="input h-9 w-auto appearance-none py-0 pl-3 pr-8"
+                value={chart.id}
+                onChange={(e) => {
+                  const c = charts.find((x) => x.id === e.target.value);
+                  if (c) {
+                    setChart(c);
+                    setWeek(0);
+                    setSel(null);
+                  }
+                }}
+                aria-label="Choose chart"
+              >
+                {charts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title} · {fmtDate(c.startDate, { day: "numeric", month: "short" })}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-np-muted" strokeWidth={1.67} />
+            </div>
+          )}
+          <SaveStatus state={saveState} onRetry={conflict ? undefined : retrySave} />
+          <span className="hidden h-5 w-px bg-np-line sm:block" aria-hidden="true" />
+          <Toggle checked={chart.shared} onChange={toggleShare} label={chart.shared ? "Shared with client" : "Share with client"} />
+          <DownloadMenu chartId={chart.id} />
+          <DropdownMenu.Root open={menuOpen} onOpenChange={setMenuOpen}>
+            <DropdownMenu.Trigger asChild>
+              <button className="btn-secondary">
+                More
+                <ChevronDown className="size-4" strokeWidth={1.67} />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content align="end" sideOffset={6} className={MENU_CONTENT}>
+                {moreItems.map(({ label, icon: I, run, disabled }) => (
+                  <DropdownMenu.Item key={label} disabled={disabled} className={MENU_ITEM} onSelect={run}>
+                    <I className="size-4" strokeWidth={1.67} />
+                    {label}
+                  </DropdownMenu.Item>
+                ))}
+                <DropdownMenu.Separator className="mx-1 my-1 h-px bg-np-line" />
+                <DropdownMenu.Item className={`${MENU_ITEM} text-red-600 data-[highlighted]:bg-red-50`} onSelect={() => setConfirmDelete(true)}>
+                  <Trash2 className="size-4" strokeWidth={1.67} />
+                  Delete chart
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>
       </div>
 
       {chart.shared && !portalEnabled && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          This chart is marked as shared, but the client doesn’t have portal access yet — set it up in the <b>Client Portal</b> tab.
-        </div>
+        <Banner tone="amber">This chart is marked as shared, but the client doesn’t have portal access yet. Set it up in the Client portal tab.</Banner>
       )}
       {conflict && (
-        <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          <span>This chart was changed elsewhere (e.g. an approved client request). Reload to continue editing.</span>
-          <button className="btn-secondary px-3 py-1 text-xs" onClick={reload}>Reload</button>
-        </div>
-      )}
-      {notice && (
-        <div role="status" className="fixed bottom-6 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
-          <span>{notice}</span>
-          {undoMsg === notice && (
-            <button className="rounded-md bg-white/15 px-2.5 py-0.5 text-xs font-semibold hover:bg-white/25" onClick={undo}>
-              Undo
+        <Banner
+          tone="amber"
+          action={
+            <button className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-np-line bg-white px-3 text-xs font-medium text-np-fg transition hover:bg-np-fill" onClick={reload}>
+              <RefreshCw className="size-3.5" strokeWidth={1.67} />
+              Reload
             </button>
-          )}
-        </div>
+          }
+        >
+          This chart was changed elsewhere (e.g. an approved client request). Reload to continue editing.
+        </Banner>
       )}
+      {notice && <Toast message={notice} onUndo={undoMsg === notice ? undo : undefined} />}
       {error && (
-        <div className="flex items-center justify-between rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          <span>{error}</span>
-          <button className="text-xs underline" onClick={() => setError(null)}>Dismiss</button>
-        </div>
+        <Banner
+          tone="red"
+          action={
+            <button className="inline-flex h-8 shrink-0 items-center rounded-lg bg-np-fill px-3 text-xs font-medium text-np-fg transition hover:bg-np-neutral" onClick={() => setError(null)}>
+              Dismiss
+            </button>
+          }
+        >
+          {error}
+        </Banner>
       )}
 
       {/* Summary */}
       {summary && (
-        <div className="card grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-6">
-          <Meter label={view === "day" ? "Energy" : "Avg energy"} value={shown?.kcal ?? 0} target={chart.targets.kcal} unit=" kcal" />
-          <Meter
-            label="Protein"
-            value={shown?.protein ?? 0}
-            target={chart.targets.protein}
-            unit=" g"
-            mode={subject.conditions?.includes("renal") || subject.dietType === "renal" ? "max" : "min"}
-          />
-          <Meter label="Carbs" value={shown?.carbs ?? 0} target={chart.targets.carbs} unit=" g" mode="max" />
-          <Meter label="Fat" value={shown?.fat ?? 0} target={chart.targets.fat} unit=" g" />
-          <Meter label="Fibre" value={shown?.fibre ?? 0} target={chart.targets.fibre} unit=" g" mode="min" />
-          <Meter
-            label="Sodium"
-            value={shown?.sodium ?? 0}
-            target={(["hypertension", "renal"] as const).some((c) => subject.dietType === c || subject.conditions?.includes(c)) ? 1500 : 2000}
-            unit=" mg"
-            mode="max"
-          />
-          <div className="col-span-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 sm:col-span-3 lg:col-span-6">
-            {view === "day" && curDay && <Chip size="sm" tone="slate">Day {curDay.day + 1} · {fmtDate(curDay.date)}</Chip>}
-            {activity.burned > 0 && (
-              <Chip size="sm" tone="amber">
-                Exercise {activity.exerciseMin} min · −{activity.burned} kcal · net {Math.round((shown?.kcal ?? 0) - activity.burned)} kcal
-                {view === "day" ? "" : " /day"}
-              </Chip>
-            )}
-            <Chip size="sm" tone="brand">{summary.uniqueDishes} different dishes</Chip>
-            <Chip size="sm">Avg Ca {Math.round(summary.avg.calcium)} mg</Chip>
-            <Chip size="sm">Avg Fe {summary.avg.iron.toFixed(1)} mg</Chip>
-            {chartRequests.length > 0 && <Chip size="sm" tone="amber">{chartRequests.length} client request{chartRequests.length > 1 ? "s" : ""} pending</Chip>}
-            <span className="text-slate-400">
-              {view === "table"
-                ? "Click any meal to edit · click a meal or a dish, then ⌘C / ⌘V to copy & paste · 🔒 locks a dish when regenerating"
-                : "Click an empty slot to add exercise, supplements or water · drag to move, hold ⌥ Option while dragging to duplicate · ⌘C / ⌘V copies dishes · 🔒 keeps a dish when regenerating"}
-            </span>
+        <div className="card p-5">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
+            <Meter label={view === "day" ? "Energy" : "Avg energy"} value={shown?.kcal ?? 0} target={chart.targets.kcal} unit=" kcal" />
+            <Meter
+              label="Protein"
+              value={shown?.protein ?? 0}
+              target={chart.targets.protein}
+              unit=" g"
+              mode={subject.conditions?.includes("renal") || subject.dietType === "renal" ? "max" : "min"}
+            />
+            <Meter label="Carbs" value={shown?.carbs ?? 0} target={chart.targets.carbs} unit=" g" mode="max" />
+            <Meter label="Fat" value={shown?.fat ?? 0} target={chart.targets.fat} unit=" g" />
+            <Meter label="Fibre" value={shown?.fibre ?? 0} target={chart.targets.fibre} unit=" g" mode="min" />
+            <Meter
+              label="Sodium"
+              value={shown?.sodium ?? 0}
+              target={(["hypertension", "renal"] as const).some((c) => subject.dietType === c || subject.conditions?.includes(c)) ? 1500 : 2000}
+              unit=" mg"
+              mode="max"
+            />
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {view === "day" && curDay && <Tag>Day {curDay.day + 1} · {fmtDate(curDay.date)}</Tag>}
+            {activity.burned > 0 && (
+              <Tag tone="amber">
+                Exercise {activity.exerciseMin} min · −{activity.burned} kcal · net {Math.round((shown?.kcal ?? 0) - activity.burned)} kcal
+                {view === "day" ? "" : "/day"}
+              </Tag>
+            )}
+            <Tag tone="lime">{summary.uniqueDishes} different dishes</Tag>
+            <Tag>Avg Ca {Math.round(summary.avg.calcium)} mg</Tag>
+            <Tag>Avg Fe {summary.avg.iron.toFixed(1)} mg</Tag>
+            {chartRequests.length > 0 && <Tag tone="amber">{chartRequests.length} client request{chartRequests.length > 1 ? "s" : ""} pending</Tag>}
+          </div>
+          <p className="mt-3 text-xs leading-5 text-np-subtle">
+            {view === "table"
+              ? "Click any meal to edit · click a meal or a dish, then ⌘C / ⌘V to copy & paste · "
+              : "Click an empty slot to add exercise, supplements or water · drag to move, hold ⌥ Option while dragging to duplicate · ⌘C / ⌘V copies dishes · "}
+            <Lock className="mb-0.5 inline size-3" strokeWidth={1.67} aria-label="Lock" /> {view === "table" ? "locks a dish when regenerating" : "keeps a dish when regenerating"}
+          </p>
         </div>
       )}
 
       {/* Calendar toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="View" className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div role="group" aria-label="View" className="inline-flex gap-0.5 rounded-full bg-white p-1">
           {(["week", "day", "table"] as const).map((v) => (
             <button
               key={v}
               aria-pressed={view === v}
               onClick={() => changeView(v)}
               title={`${v[0].toUpperCase()} key`}
-              className={`rounded-md px-3 py-1 text-xs font-semibold capitalize ${view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+              className={`inline-flex h-8 items-center rounded-full px-3.5 text-sm font-medium capitalize transition ${view === v ? "bg-np-primary text-white" : "text-np-muted hover:text-np-fg"}`}
             >
               {v}
             </button>
           ))}
         </div>
-        <div className="flex items-center">
-          <button className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30" onClick={() => go(-1)} disabled={view === "day" ? curIdx === 0 : week === 0} aria-label={view === "day" ? "Previous day" : "Previous week"}>
-            <Icon name="left" />
+        <div className="flex items-center gap-1.5">
+          <button
+            className="flex size-8 items-center justify-center rounded-full bg-white text-np-fg transition hover:bg-np-fill disabled:cursor-not-allowed disabled:bg-transparent disabled:text-np-subtle"
+            onClick={() => go(-1)}
+            disabled={prevDisabled}
+            aria-label={view === "day" ? "Previous day" : "Previous week"}
+          >
+            <ChevronLeft className="size-4" strokeWidth={1.67} />
           </button>
           <button
-            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+            className="flex size-8 items-center justify-center rounded-full bg-white text-np-fg transition hover:bg-np-fill disabled:cursor-not-allowed disabled:bg-transparent disabled:text-np-subtle"
             onClick={() => go(1)}
-            disabled={view === "day" ? curIdx >= chart.days.length - 1 : week >= weeks - 1}
+            disabled={nextDisabled}
             aria-label={view === "day" ? "Next day" : "Next week"}
           >
-            <Icon name="right" />
+            <ChevronRight className="size-4" strokeWidth={1.67} />
           </button>
-          <span className="ml-1 text-sm font-semibold text-slate-800">
-            {view === "day" && curDay
-              ? `Day ${curDay.day + 1} · ${fmtDate(curDay.date, { weekday: "long", day: "numeric", month: "short" })}`
-              : weekDays.length
-                ? `${weeks > 1 ? `Week ${week + 1} · ` : ""}${fmtDate(weekDays[0].date, { day: "numeric", month: "short" })} – ${fmtDate(weekDays[weekDays.length - 1].date, { day: "numeric", month: "short" })}`
-                : ""}
-          </span>
+          <span className="ml-1.5 whitespace-nowrap text-lg font-medium tracking-[-0.01em] text-np-fg">{navLabel}</span>
         </div>
         {view !== "table" && (
           <div role="group" aria-label="Show on calendar" className="flex min-w-0 flex-wrap gap-1.5">
@@ -880,9 +921,10 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
                 key={k}
                 aria-pressed={filters[k]}
                 onClick={() => setFilters((f) => ({ ...f, [k]: !f[k] }))}
-                className={`inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 ${filters[k] ? "" : "line-through opacity-50"}`}
+                title={filters[k] ? `Hide ${KIND_LABELS[k].toLowerCase()}` : `Show ${KIND_LABELS[k].toLowerCase()}`}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-sm text-np-fg transition hover:bg-np-fill ${filters[k] ? "" : "text-np-subtle line-through"}`}
               >
-                <span className={`h-2 w-2 rounded-full ${KIND_DOT[k]}`} />
+                <span className={`size-2 rounded-full ${KIND_DOT[k]} ${filters[k] ? "" : "opacity-40"}`} />
                 {KIND_LABELS[k]}
               </button>
             ))}
@@ -890,18 +932,18 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
         )}
         <div className="ml-auto flex items-center gap-2">
           {view === "day" && curDay && (
-            <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => openCopyDay(curDay.day)}>
-              <Icon name="copy" className="h-3.5 w-3.5" /> Copy day
+            <button className="btn-secondary" onClick={() => openCopyDay(curDay.day)}>
+              <Copy className="size-4" strokeWidth={1.67} /> Copy day
             </button>
           )}
           {view === "day" && curDay && (
-            <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => regenerate({ day: curDay.day })} disabled={busyDay === curDay.day}>
-              <Icon name="refresh" className={`h-3.5 w-3.5 ${busyDay === curDay.day ? "animate-spin" : ""}`} /> Regenerate day
+            <button className="btn-secondary" onClick={() => regenerate({ day: curDay.day })} disabled={busyDay === curDay.day}>
+              <RefreshCw className={`size-4 ${busyDay === curDay.day ? "animate-spin" : ""}`} strokeWidth={1.67} /> Regenerate day
             </button>
           )}
           {view !== "table" && (
-            <button className="btn-primary px-3 py-1.5 text-xs" onClick={() => createAt(curIdx, "09:00")} title="N key">
-              <Icon name="plus" className="h-3.5 w-3.5" /> Add
+            <button className="btn-primary" onClick={() => createAt(curIdx, "09:00")} title="N key">
+              <Plus className="size-4" strokeWidth={1.67} /> Add
             </button>
           )}
         </div>
@@ -961,7 +1003,7 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
           )}
         </div>
         {sel && selDay ? (
-          <aside className="fixed inset-x-0 bottom-0 z-40 flex h-[80vh] flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl lg:sticky lg:top-20 lg:z-auto lg:h-[calc(100vh-7rem)] lg:w-[400px] lg:shrink-0 lg:rounded-xl lg:shadow-sm">
+          <aside className="fixed inset-x-0 bottom-0 z-40 flex h-[80vh] flex-col overflow-hidden rounded-t-[20px] bg-white shadow-[0_-8px_32px_rgba(0,0,0,0.12)] lg:sticky lg:top-20 lg:z-auto lg:h-[calc(100vh-7rem)] lg:w-[400px] lg:shrink-0 lg:rounded-[20px] lg:shadow-none">
             <div className="min-h-0 flex-1">
               <MealEditor
                 key={`${sel.day}:${sel.meal}`}
@@ -996,7 +1038,7 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
             />
           </aside>
         ) : evSel && evDay ? (
-          <aside className="fixed inset-x-0 bottom-0 z-40 h-[80vh] overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl lg:sticky lg:top-20 lg:z-auto lg:h-[calc(100vh-7rem)] lg:w-[380px] lg:shrink-0 lg:rounded-xl lg:shadow-sm">
+          <aside className="fixed inset-x-0 bottom-0 z-40 h-[80vh] overflow-hidden rounded-t-[20px] bg-white shadow-[0_-8px_32px_rgba(0,0,0,0.12)] lg:sticky lg:top-20 lg:z-auto lg:h-[calc(100vh-7rem)] lg:w-[380px] lg:shrink-0 lg:rounded-[20px] lg:shadow-none">
             <EventEditor
               key={evSel.uid ?? `new-${evSel.day}-${evSel.time}`}
               days={chart.days}
@@ -1018,11 +1060,12 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
       </div>
 
       {/* Note to client */}
-      <div className="card p-4">
-        <label className="label" htmlFor="chartNotes">Message to client (shown in their portal & PDF)</label>
+      <div className="card p-5">
+        <label className="block text-sm font-medium text-np-fg" htmlFor="chartNotes">Message to client</label>
+        <p className="mb-3 mt-0.5 text-xs text-np-muted">Shown in their portal and on the PDF</p>
         <textarea
           id="chartNotes"
-          className="input min-h-[80px]"
+          className="input min-h-[120px] leading-6"
           placeholder="e.g. Drink 2.5–3 L water daily. Walk 30 minutes after dinner. Use minimal oil; prefer steaming and grilling."
           value={chart.notes}
           onChange={(e) => {
@@ -1032,7 +1075,16 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
         />
       </div>
 
-      <Modal open={!!copyReq} onClose={() => setCopyReq(null)} title={copyReq?.source.kind === "day" ? "Copy a whole day" : "Copy to other days or meals"}>
+      <Modal
+        open={!!copyReq}
+        onClose={() => setCopyReq(null)}
+        title={
+          <>
+            {copyTitle}
+            <span className="mt-0.5 block text-xs font-normal text-np-muted">{copySub}</span>
+          </>
+        }
+      >
         {copyReq && (
           <CopyToPanel
             key={JSON.stringify(copyReq.source)}
@@ -1047,6 +1099,27 @@ export default function ChartTab({ reportId, subject }: { reportId: string; subj
       <Modal open={grocery} onClose={() => setGrocery(false)} title="Grocery list" wide>
         <GroceryList days={chart.days} index={index} />
       </Modal>
+
+      {/* Delete confirmation (Figma: Nutritionist/Confirm dialog) */}
+      <Dialog.Root open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-[20px] bg-white p-6 shadow-xl focus:outline-none">
+            <Dialog.Title className="text-base font-medium text-np-fg">Delete “{chart.title}”?</Dialog.Title>
+            <Dialog.Description className="mt-1 text-sm text-np-muted">
+              The chart and its schedule will be deleted for you and the client. This can’t be undone.
+            </Dialog.Description>
+            <div className="mt-5 flex justify-end gap-2">
+              <Dialog.Close asChild>
+                <button className="btn-secondary">Cancel</button>
+              </Dialog.Close>
+              <button className="btn bg-red-600 text-white hover:bg-red-700" onClick={deleteChart}>
+                Delete
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
     </RecipeContext.Provider>
   );
@@ -1070,9 +1143,9 @@ function MealTimeBar({
   const [value, setValue] = useState(current);
   const custom = !!day.times?.[meal];
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-500">
+    <div className="flex flex-wrap items-center gap-2 border-t border-np-line px-4 py-3 text-xs text-np-muted">
       <label className="flex items-center gap-2">
-        <span className="font-medium text-slate-600">Time on day {day.day + 1}</span>
+        <span className="font-medium text-np-fg">Time on day {day.day + 1}</span>
         <input
           type="time"
           step={300}
@@ -1080,18 +1153,18 @@ function MealTimeBar({
           onChange={(e) => setValue(e.target.value)}
           onBlur={() => value && value !== current && onDay(value)}
           onKeyDown={(e) => e.key === "Enter" && value && value !== current && onDay(value)}
-          className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-700 focus:border-brand-400 focus:outline-none"
+          className="h-7 rounded-lg border border-np-line bg-white px-2 text-xs text-np-fg outline-none transition focus:border-np-fg"
         />
       </label>
       {custom ? (
-        <button className="text-brand-700 hover:underline" onClick={() => onDay(chartTime)}>
+        <button className="font-medium text-np-fg underline-offset-2 hover:underline" onClick={() => onDay(chartTime)}>
           Reset to {fmt12(chartTime)}
         </button>
       ) : (
         <span>Same as every day</span>
       )}
       {value !== chartTime && (
-        <button className="ml-auto text-brand-700 hover:underline" onClick={() => onAll(value)}>
+        <button className="ml-auto font-medium text-np-fg underline-offset-2 hover:underline" onClick={() => onAll(value)}>
           Use {fmt12(value)} every day
         </button>
       )}

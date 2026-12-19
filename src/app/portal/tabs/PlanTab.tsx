@@ -45,7 +45,7 @@ export default function PlanTab({
       {chart.days.length > 7 && (
         <div className="flex flex-wrap gap-1.5">
           {Array.from({ length: Math.ceil(chart.days.length / 7) }, (_, i) => (
-            <Chip key={i} tone="brand" active={w === i} onClick={() => onWeekChange(i)}>Week {i + 1}</Chip>
+            <Chip look="classic" key={i} tone="brand" active={w === i} onClick={() => onWeekChange(i)}>Week {i + 1}</Chip>
           ))}
         </div>
       )}

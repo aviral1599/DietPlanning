@@ -19,7 +19,7 @@ import {
   type Scope,
 } from "@/lib/foodbank/schedule";
 import { MEAL_TIMES, MEAL_TIME_LABELS, type MealTime } from "@/lib/types";
-import { Icon, KIND_STYLES } from "@/components/foodbank/CalendarIcons";
+import { Icon, COACH_KIND_STYLES as KIND_STYLES } from "@/components/foodbank/CalendarIcons";
 
 const DURATIONS = [5, 10, 15, 20, 30, 40, 45, 60, 75, 90, 120];
 const WATER_ML = [200, 250, 300, 500, 750, 1000];
@@ -39,14 +39,14 @@ function defaultsFor(kind: EventKind, time: string): EventDraft {
 
 function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+    <div role="group" aria-label={label} className="inline-flex flex-wrap rounded-xl bg-np-fill p-1">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-2.5 py-1 text-xs font-medium ${value === o.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+          className={`rounded-lg px-2.5 py-1 text-xs font-medium ${value === o.value ? "bg-white text-np-fg shadow-sm" : "text-np-muted hover:text-np-fg"}`}
         >
           {o.label}
         </button>
@@ -126,18 +126,18 @@ export default function EventEditor({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-4 py-3">
+      <div className="flex items-start justify-between gap-2 border-b border-np-line px-4 py-3">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <div className="text-xs font-medium text-np-muted">
             Day {day + 1}
             {dayObj ? ` · ${fmtDate(dayObj.date)}` : ""}
           </div>
-          <div className="text-lg font-semibold text-slate-900">
+          <div className="text-lg font-medium tracking-[-0.025em] text-np-fg">
             {isNew ? `Add at ${fmt12(form.time)}` : KIND_LABELS[form.kind]}
           </div>
         </div>
-        <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label="Close editor">
-          <Icon name="x" className="h-5 w-5" />
+        <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full bg-np-fill text-np-muted hover:bg-np-neutral" aria-label="Close editor">
+          <Icon name="x" className="h-4 w-4" />
         </button>
       </div>
 
@@ -150,8 +150,8 @@ export default function EventEditor({
                 type="button"
                 aria-pressed={tab === k}
                 onClick={() => switchKind(k)}
-                className={`flex flex-col items-center gap-1 rounded-lg border px-1 py-2 text-[11px] font-medium transition ${
-                  tab === k ? KIND_STYLES[k].block : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
+                className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2.5 text-[11px] font-medium transition ${
+                  tab === k ? KIND_STYLES[k].block : "border-np-line bg-white text-np-muted hover:border-np-subtle"
                 }`}
               >
                 <Icon name={k} className="h-4 w-4" />
@@ -163,28 +163,28 @@ export default function EventEditor({
 
         {tab === "meal" && dayObj ? (
           <div className="space-y-2">
-            <p className="text-sm text-slate-500">Meals are fixed slots in the chart. Move one to {fmt12(form.time)} on this day:</p>
-            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            <p className="text-sm text-np-muted">Meals are fixed slots in the chart. Move one to {fmt12(form.time)} on this day:</p>
+            <div className="divide-y divide-np-line rounded-xl border border-np-line">
               {MEAL_TIMES.map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => onMoveMealHere(m, form.time)}
-                  className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-slate-50"
+                  className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-np-fill"
                 >
-                  <span className="font-medium text-slate-700">{MEAL_TIME_LABELS[m]}</span>
-                  <span className="text-xs text-slate-400">now {fmt12(mealTimeOn(dayObj, m, chartTimes))} → {fmt12(form.time)}</span>
+                  <span className="font-medium text-np-fg">{MEAL_TIME_LABELS[m]}</span>
+                  <span className="text-xs text-np-subtle">now {fmt12(mealTimeOn(dayObj, m, chartTimes))} → {fmt12(form.time)}</span>
                 </button>
               ))}
             </div>
-            <p className="text-xs text-slate-400">To add dishes, click the meal on the calendar.</p>
+            <p className="text-xs text-np-subtle">To add dishes, click the meal on the calendar.</p>
           </div>
         ) : (
           <>
             {form.kind !== "water" && (
               <div>
                 <input
-                  className={`w-full rounded-lg border border-slate-200 px-3 py-2 text-base font-semibold focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100`}
+                  className={`w-full rounded-xl border border-np-line px-3 py-2 text-base font-medium focus:border-np-primary focus:outline-none focus:ring-2 focus:ring-np-fill`}
                   value={form.title}
                   onChange={(e) => set({ title: e.target.value })}
                   placeholder={form.kind === "note" ? "Weigh-in, fasting" : form.kind === "supplement" ? "Vitamin D3" : "Brisk walk"}
@@ -262,10 +262,10 @@ export default function EventEditor({
                         set({ kcal: Math.max(0, Number(e.target.value) || 0) });
                       }}
                     />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">kcal</span>
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-np-subtle">kcal</span>
                   </div>
                 </label>
-                <p className="col-span-2 text-xs text-slate-400">Shown as net energy only; the food target doesn&apos;t change.</p>
+                <p className="col-span-2 text-xs text-np-subtle">Shown as net energy only; the food target doesn&apos;t change.</p>
               </div>
             )}
 
@@ -291,9 +291,9 @@ export default function EventEditor({
             </label>
 
             {isNew ? (
-              <div className="space-y-2 rounded-lg border border-slate-200 p-3">
-                <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                  <Icon name="repeat" className="h-4 w-4 text-slate-400" /> Repeats
+              <div className="space-y-2 rounded-2xl bg-np-page p-3">
+                <div className="flex items-center gap-2 text-sm font-medium text-np-fg">
+                  <Icon name="repeat" className="h-4 w-4 text-np-subtle" /> Repeats
                 </div>
                 <Seg
                   label="Repeats"
@@ -316,7 +316,7 @@ export default function EventEditor({
                           type="button"
                           aria-pressed={on}
                           onClick={() => setWeekdays((cur) => (on ? cur.filter((x) => x !== i) : [...cur, i]))}
-                          className={`w-11 rounded-md border py-1 text-xs font-medium ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-500"}`}
+                          className={`w-11 rounded-md border py-1 text-xs font-medium ${on ? "border-np-primary bg-np-primary text-white" : "border-np-line bg-white text-np-muted"}`}
                         >
                           {w}
                         </button>
@@ -324,7 +324,7 @@ export default function EventEditor({
                     })}
                   </div>
                 )}
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-np-subtle">
                   {repeat === "once"
                     ? `Only on day ${day + 1}.`
                     : `Adds to ${targetDays.length} of ${days.length} days in this chart.`}
@@ -332,9 +332,9 @@ export default function EventEditor({
               </div>
             ) : (
               total > 1 && (
-                <div className="space-y-2 rounded-lg border border-slate-200 p-3">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                    <Icon name="repeat" className="h-4 w-4 text-slate-400" /> Repeats on {total} days
+                <div className="space-y-2 rounded-2xl bg-np-page p-3">
+                  <div className="flex items-center gap-2 text-sm font-medium text-np-fg">
+                    <Icon name="repeat" className="h-4 w-4 text-np-subtle" /> Repeats on {total} days
                   </div>
                   <Seg
                     label="Apply changes to"
@@ -353,13 +353,13 @@ export default function EventEditor({
       </div>
 
       {tab !== "meal" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-np-line px-4 py-3">
           {isNew ? (
-            <button className="btn-ghost px-3 py-1.5 text-sm" onClick={onClose}>
+            <button className="btn-subtle px-3 py-1.5 text-sm" onClick={onClose}>
               Cancel
             </button>
           ) : confirmDelete ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-np-muted">
               Delete
               {total > 1 && (
                 <button className="btn-secondary px-2.5 py-1 text-xs text-red-600" onClick={() => onDelete("all")}>
@@ -369,12 +369,12 @@ export default function EventEditor({
               <button className="btn-secondary px-2.5 py-1 text-xs text-red-600" onClick={() => onDelete("one")}>
                 {total > 1 ? "This day" : "Yes, delete"}
               </button>
-              <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setConfirmDelete(false)}>
+              <button className="btn-subtle px-2 py-1 text-xs" onClick={() => setConfirmDelete(false)}>
                 Keep
               </button>
             </div>
           ) : (
-            <button className="btn-ghost px-3 py-1.5 text-sm text-red-600" onClick={() => setConfirmDelete(true)}>
+            <button className="btn-subtle px-3 py-1.5 text-sm text-red-600" onClick={() => setConfirmDelete(true)}>
               Delete
             </button>
           )}

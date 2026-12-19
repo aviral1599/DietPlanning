@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { X } from "lucide-react";
 import type { Dish } from "@/lib/foodbank/types";
 
 // ---------------------------------------------------------------------------
@@ -15,6 +16,7 @@ export function Chip({
   tone = "slate",
   size = "md",
   title,
+  look = "coach",
 }: {
   children: ReactNode;
   active?: boolean;
@@ -23,15 +25,38 @@ export function Chip({
   tone?: "slate" | "brand" | "amber" | "red" | "blue";
   size?: "sm" | "md";
   title?: string;
+  /** "coach" = the nutritionist redesign (default); "classic" = the look the client portal uses. */
+  look?: "coach" | "classic";
 }) {
-  const tones: Record<string, string> = {
+  const clickable = !!onClick;
+  // Nutritionist look: white chips with a border that turn black when picked; static tags are filled.
+  const coachTones: Record<string, string> = {
+    slate: active
+      ? "border-np-primary bg-np-primary text-white"
+      : clickable
+        ? "border-np-line bg-white text-np-fg hover:border-np-muted"
+        : "border-transparent bg-np-fill text-np-fg",
+    brand: active
+      ? "border-np-primary bg-np-primary text-white"
+      : clickable
+        ? "border-np-line bg-white text-np-fg hover:border-np-muted"
+        : "border-transparent bg-np-lime text-np-lime-fg",
+    amber: active ? "border-amber-500 bg-amber-500 text-white" : "border-transparent bg-np-pending-bg text-np-pending-fg hover:border-amber-300",
+    red: active ? "border-red-600 bg-red-600 text-white" : "border-transparent bg-red-50 text-red-700 hover:border-red-300",
+    blue: active ? "border-blue-600 bg-blue-600 text-white" : "border-transparent bg-blue-50 text-blue-800 hover:border-blue-300",
+  };
+  const classicTones: Record<string, string> = {
     slate: active ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400",
     brand: active ? "border-brand-600 bg-brand-600 text-white" : "border-brand-200 bg-brand-50 text-brand-800 hover:border-brand-400",
     amber: active ? "border-amber-500 bg-amber-500 text-white" : "border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-400",
     red: active ? "border-red-500 bg-red-500 text-white" : "border-red-200 bg-red-50 text-red-700 hover:border-red-400",
     blue: active ? "border-blue-600 bg-blue-600 text-white" : "border-blue-200 bg-blue-50 text-blue-800 hover:border-blue-400",
   };
-  const sizing = size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-3 py-1 text-xs";
+  const tones = look === "classic" ? classicTones : coachTones;
+  const sizing =
+    look === "classic"
+      ? size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-3 py-1 text-xs"
+      : size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-3 py-1.5 text-xs";
   const Tag = onClick ? "button" : "span";
   return (
     <Tag
@@ -152,21 +177,21 @@ export function Meter({
     mode === "min" ? ratio >= 0.9 : mode === "max" ? ratio <= 1.05 : ratio >= 0.9 && ratio <= 1.1;
   const warn =
     mode === "min" ? ratio >= 0.75 : mode === "max" ? ratio <= 1.2 : ratio >= 0.8 && ratio <= 1.2;
-  const color = good ? "bg-brand-500" : warn ? "bg-amber-400" : "bg-red-500";
-  const text = good ? "text-brand-700" : warn ? "text-amber-700" : "text-red-600";
+  const color = good ? "bg-np-olive" : warn ? "bg-np-amber" : "bg-red-600";
+  const text = good ? "text-np-fg" : warn ? "text-amber-700" : "text-red-600";
   return (
     <div className={compact ? "" : "min-w-[110px]"}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className={`${compact ? "text-[10px]" : "text-xs"} font-medium text-slate-500`}>{label}</span>
-        <span className={`${compact ? "text-[10px]" : "text-xs"} font-semibold tabular-nums ${text}`}>
+        <span className={`${compact ? "text-[10px]" : "text-xs"} text-np-muted`}>{label}</span>
+        <span className={`${compact ? "text-[10px]" : "text-sm"} font-medium tabular-nums ${text}`}>
           {Math.round(value)}
-          <span className="font-normal text-slate-400">
+          <span className="text-xs font-normal text-np-muted">
             /{Math.round(target)}
             {unit}
           </span>
         </span>
       </div>
-      <div className={`mt-1 overflow-hidden rounded-full bg-slate-100 ${compact ? "h-1" : "h-1.5"}`}>
+      <div className={`mt-1.5 overflow-hidden rounded-full bg-np-fill ${compact ? "h-1" : "h-1"}`}>
         <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
       </div>
     </div>
@@ -190,6 +215,7 @@ export function Modal({
   children,
   wide,
   footer,
+  look = "coach",
 }: {
   open: boolean;
   onClose: () => void;
@@ -197,24 +223,52 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
   footer?: ReactNode;
+  /** "coach" = the nutritionist redesign (default); "classic" = the look the client portal uses. */
+  look?: "coach" | "classic";
 }) {
   if (!open) return null;
+  if (look === "classic") {
+    return (
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl ${wide ? "sm:max-w-4xl" : "sm:max-w-lg"}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+            <div className="text-base font-semibold text-slate-900">{title}</div>
+            <button onClick={onClose} className="rounded-lg p-1 text-xl leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+              ×
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+          {footer && <div className="border-t border-slate-100 px-5 py-3">{footer}</div>}
+        </div>
+      </div>
+    );
+  }
+  // Nutritionist dialog (Figma: Nutritionist/Dialog): radius 20, no dividers, round close button.
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl ${wide ? "sm:max-w-4xl" : "sm:max-w-lg"}`}
+        className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white shadow-[0_16px_48px_rgba(0,0,0,0.12)] sm:rounded-[20px] ${wide ? "sm:max-w-4xl" : "sm:max-w-lg"}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-          <div className="text-base font-semibold text-slate-900">{title}</div>
-          <button onClick={onClose} className="rounded-lg p-1 text-xl leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
-            ×
+        <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-5">
+          <div className="text-base font-medium text-np-fg">{title}</div>
+          <button
+            onClick={onClose}
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-np-fill text-np-fg transition hover:bg-np-neutral"
+            aria-label="Close"
+          >
+            <X className="size-3.5" strokeWidth={1.67} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="border-t border-slate-100 px-5 py-3">{footer}</div>}
+        <div className="flex-1 overflow-y-auto px-6 py-3">{children}</div>
+        {footer && <div className="px-6 pb-5 pt-3">{footer}</div>}
       </div>
     </div>
   );
@@ -223,7 +277,7 @@ export function Modal({
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode }) {
   const id = useId();
   return (
-    <label className="inline-flex cursor-pointer select-none items-center gap-2 text-sm text-slate-700">
+    <label className="inline-flex cursor-pointer select-none items-center gap-2 text-sm text-np-fg">
       <span
         role="switch"
         aria-checked={checked}
@@ -236,7 +290,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
             onChange(!checked);
           }
         }}
-        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition ${checked ? "bg-brand-600" : "bg-slate-300"}`}
+        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition ${checked ? "bg-np-primary" : "bg-np-neutral"}`}
       >
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${checked ? "left-[18px]" : "left-0.5"}`} />
       </span>

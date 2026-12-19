@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ArrowLeftRight, ArrowUp, ClipboardPaste, Copy, Lock, LockOpen, Minus, Plus, X } from "lucide-react";
 import DishDetail from "@/components/foodbank/DishDetail";
 import DishPicker from "@/components/foodbank/DishPicker";
 import { Chip, DietMark, MacroLine, Meter } from "@/components/foodbank/ui";
@@ -110,53 +111,57 @@ export default function MealEditor({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-4 py-3">
-        <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+      <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
+        <div className="min-w-0">
+          <div className="text-xs text-np-muted">
             Day {day.day + 1} · {fmtDate(day.date)}
           </div>
-          <div className="text-lg font-semibold text-slate-900">
-            {MEAL_TIME_LABELS[meal]} {mealTime && <span className="text-sm font-normal text-slate-400">at {mealTime}</span>}
+          <div className="mt-0.5 text-lg font-semibold tracking-tight text-np-fg">
+            {MEAL_TIME_LABELS[meal]} {mealTime && <span className="text-sm font-normal text-np-muted">at {mealTime}</span>}
           </div>
         </div>
-        <button onClick={onClose} className="rounded-lg p-1 text-xl leading-none text-slate-400 hover:bg-slate-100" aria-label="Close editor">
-          ×
+        <button
+          onClick={onClose}
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-np-fill text-np-fg transition hover:bg-np-neutral"
+          aria-label="Close editor"
+        >
+          <X size={16} strokeWidth={1.67} />
         </button>
       </div>
       {(onCopyTo || (pasteLabel && onPaste)) && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2">
+        <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
           {onCopyTo && items.length > 0 && (
-            <button className="btn-secondary px-2.5 py-1 text-xs" onClick={() => onCopyTo(items)} title="Copy this meal to other days or meals">
-              ⧉ Copy meal to…
+            <button className="btn-secondary h-8 gap-1.5 px-3 text-xs" onClick={() => onCopyTo(items)} title="Copy this meal to other days or meals">
+              <Copy size={14} strokeWidth={1.67} /> Copy meal to…
             </button>
           )}
           {pasteLabel && onPaste && (
-            <button className="btn-secondary px-2.5 py-1 text-xs" onClick={onPaste} title="Paste copied dishes into this meal (⌘V)">
-              📋 Paste {pasteLabel}
+            <button className="btn-secondary h-8 gap-1.5 px-3 text-xs" onClick={onPaste} title="Paste copied dishes into this meal (⌘V)">
+              <ClipboardPaste size={14} strokeWidth={1.67} /> Paste {pasteLabel}
             </button>
           )}
         </div>
       )}
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-5 pt-1">
         {target > 0 && <Meter label="Meal energy" value={tot.kcal} target={target} unit=" kcal" />}
 
         {pending.map((r) => (
-          <div key={r.id} className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Client request · {r.clientName}</div>
-            <div className="mt-0.5 font-medium text-slate-800">{describeRequest(r, index)}</div>
-            {r.note && <div className="mt-1 text-slate-600">“{r.note}”</div>}
+          <div key={r.id} className="rounded-2xl bg-np-pending-bg p-4 text-sm">
+            <div className="text-xs font-medium text-np-pending-fg">Client request · {r.clientName}</div>
+            <div className="mt-1 font-medium text-np-fg">{describeRequest(r, index)}</div>
+            {r.note && <div className="mt-1 text-np-neutral-fg">“{r.note}”</div>}
             <input
-              className="input mt-2 py-1 text-xs"
+              className="input mt-3 h-9 py-1.5 text-xs"
               placeholder="Optional note to client"
               value={rejectNote[r.id] ?? ""}
               onChange={(e) => setRejectNote({ ...rejectNote, [r.id]: e.target.value })}
             />
-            <div className="mt-2 flex gap-2">
-              <button className="btn-primary px-3 py-1 text-xs" onClick={() => onResolve(r.id, "approve", rejectNote[r.id] ?? "")}>
+            <div className="mt-3 flex gap-2">
+              <button className="btn-primary h-8 px-3 text-xs" onClick={() => onResolve(r.id, "approve", rejectNote[r.id] ?? "")}>
                 Approve & apply
               </button>
-              <button className="btn-secondary px-3 py-1 text-xs" onClick={() => onResolve(r.id, "reject", rejectNote[r.id] ?? "")}>
+              <button className="btn-secondary h-8 px-3 text-xs" onClick={() => onResolve(r.id, "reject", rejectNote[r.id] ?? "")}>
                 Decline
               </button>
             </div>
@@ -169,67 +174,70 @@ export default function MealEditor({
             if (!d) return null;
             const n = scaled(d.perUnit, it.units);
             return (
-              <li key={it.uid} className={`rounded-lg border p-2.5 ${it.by === "client" ? "border-blue-200 bg-blue-50/40" : "border-slate-200"}`}>
+              <li key={it.uid} className={`rounded-2xl border p-3 ${it.by === "client" ? "border-blue-200 bg-blue-50/40" : "border-np-line bg-white"}`}>
                 <div className="flex items-start gap-2">
                   <span className="mt-1"><DietMark dish={d} /></span>
                   <button className="min-w-0 flex-1 text-left" onClick={() => setDetailFor(detailFor === it.uid ? null : it.uid)}>
-                    <div className="font-medium text-slate-800">{d.name}</div>
-                    <div className="text-[11px]"><MacroLine kcal={n.kcal} protein={n.protein} carbs={n.carbs} fat={n.fat} /></div>
+                    <div className="text-sm font-medium text-np-fg">{d.name}</div>
+                    <div className="mt-0.5 text-xs"><MacroLine kcal={n.kcal} protein={n.protein} carbs={n.carbs} fat={n.fat} /></div>
                   </button>
                   {onCopyTo && (
                     <button
-                      className="rounded-md px-1.5 text-sm text-slate-300 hover:text-slate-600"
+                      className="flex size-7 items-center justify-center rounded-md text-np-subtle transition hover:bg-np-fill hover:text-np-fg"
                       onClick={() => onCopyTo([it])}
                       title="Copy this dish to other days or meals"
                       aria-label={`Copy ${d.name} to other days or meals`}
                     >
-                      ⧉
+                      <Copy size={15} strokeWidth={1.67} />
                     </button>
                   )}
                   <button
-                    className={`rounded-md px-1.5 text-sm ${it.locked ? "text-brand-700" : "text-slate-300 hover:text-slate-600"}`}
+                    className={`flex size-7 items-center justify-center rounded-md transition ${it.locked ? "bg-np-lime text-np-lime-fg" : "text-np-subtle hover:bg-np-fill hover:text-np-fg"}`}
                     onClick={() => update(it.uid, { locked: !it.locked })}
                     title={it.locked ? "Locked — kept when regenerating" : "Lock this dish"}
                     aria-label={it.locked ? "Unlock dish" : "Lock dish"}
                   >
-                    {it.locked ? "🔒" : "🔓"}
+                    {it.locked ? <Lock size={15} strokeWidth={1.67} /> : <LockOpen size={15} strokeWidth={1.67} />}
                   </button>
                   <button
-                    className="rounded-md px-1.5 text-lg leading-none text-slate-300 hover:text-red-600"
+                    className="flex size-7 items-center justify-center rounded-md text-np-subtle transition hover:bg-red-50 hover:text-red-600"
                     onClick={() => onChange(items.filter((i) => i.uid !== it.uid))}
                     aria-label={`Remove ${d.name}`}
                     title="Remove"
                   >
-                    ×
+                    <X size={15} strokeWidth={1.67} />
                   </button>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center overflow-hidden rounded-lg border border-slate-200">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="inline-flex h-8 items-center overflow-hidden rounded-lg border border-np-line bg-white">
                     <button
-                      className="px-2.5 py-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                      className="flex h-full w-8 items-center justify-center text-np-neutral-fg hover:bg-np-fill disabled:opacity-30"
                       disabled={it.units <= d.unit.min}
                       onClick={() => update(it.uid, { units: snapUnits(d, it.units - d.unit.step) })}
                       aria-label="Decrease portion"
                     >
-                      −
+                      <Minus size={14} strokeWidth={1.67} />
                     </button>
-                    <span className="min-w-[92px] px-2 text-center text-xs font-medium text-slate-700">{formatPortion(d, it.units)}</span>
+                    <span className="min-w-[92px] px-2 text-center text-xs font-medium text-np-fg">{formatPortion(d, it.units)}</span>
                     <button
-                      className="px-2.5 py-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                      className="flex h-full w-8 items-center justify-center text-np-neutral-fg hover:bg-np-fill disabled:opacity-30"
                       disabled={it.units >= d.unit.max}
                       onClick={() => update(it.uid, { units: snapUnits(d, it.units + d.unit.step) })}
                       aria-label="Increase portion"
                     >
-                      +
+                      <Plus size={14} strokeWidth={1.67} />
                     </button>
                   </div>
-                  <button className="btn-ghost px-2 py-1 text-xs" onClick={() => setSwapFor(swapFor === it.uid ? null : it.uid)}>
-                    ⇄ Swap
+                  <button
+                    className={`btn h-8 gap-1.5 px-3 text-xs ${swapFor === it.uid ? "bg-np-primary text-white" : "bg-np-fill text-np-fg hover:bg-np-neutral"}`}
+                    onClick={() => setSwapFor(swapFor === it.uid ? null : it.uid)}
+                  >
+                    <ArrowLeftRight size={14} strokeWidth={1.67} /> Swap
                   </button>
                 </div>
                 {swapFor === it.uid && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {suggestions.length === 0 && <span className="text-xs text-slate-400">No close alternatives for this profile.</span>}
+                    {suggestions.length === 0 && <span className="text-xs text-np-muted">No close alternatives for this profile.</span>}
                     {suggestions.map((s) => {
                       const sd = index[s.dishId];
                       return (
@@ -252,49 +260,53 @@ export default function MealEditor({
                   if (!ad) return null;
                   const an = scaled(ad.perUnit, a.units);
                   return (
-                    <div key={`${a.dishId}-${ai}`} className="mt-2 rounded-md border border-dashed border-slate-300 bg-slate-50/60 p-2">
+                    <div key={`${a.dishId}-${ai}`} className="mt-2 rounded-xl bg-np-page p-2.5">
                       <div className="flex items-start gap-2">
-                        <span className="mt-0.5 rounded bg-slate-200 px-1.5 text-[10px] font-semibold uppercase text-slate-600">or</span>
+                        <span className="mt-0.5 rounded-md bg-np-neutral px-1.5 py-0.5 text-[10px] font-medium uppercase text-np-neutral-fg">or</span>
                         <span className="mt-1"><DietMark dish={ad} /></span>
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-medium text-slate-800">{ad.name}</div>
-                          <div className="text-[11px]"><MacroLine kcal={an.kcal} protein={an.protein} carbs={an.carbs} fat={an.fat} /></div>
+                          <div className="text-sm font-medium text-np-fg">{ad.name}</div>
+                          <div className="mt-0.5 text-xs"><MacroLine kcal={an.kcal} protein={an.protein} carbs={an.carbs} fat={an.fat} /></div>
                         </div>
-                        <button className="rounded-md px-1.5 text-[11px] text-slate-500 hover:text-brand-700" onClick={() => makeMain(it, ai)} title="Make this the main choice (counted in totals)">
-                          ↑ Main
+                        <button
+                          className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-np-neutral-fg transition hover:bg-white hover:text-np-fg"
+                          onClick={() => makeMain(it, ai)}
+                          title="Make this the main choice (counted in totals)"
+                        >
+                          <ArrowUp size={13} strokeWidth={1.67} /> Main
                         </button>
                         <button
-                          className="rounded-md px-1.5 text-lg leading-none text-slate-300 hover:text-red-600"
+                          className="flex size-7 items-center justify-center rounded-md text-np-subtle transition hover:bg-red-50 hover:text-red-600"
                           onClick={() => setAlts(it, (it.alts ?? []).filter((_, j) => j !== ai))}
                           aria-label={`Remove option ${ad.name}`}
                         >
-                          ×
+                          <X size={14} strokeWidth={1.67} />
                         </button>
                       </div>
-                      <div className="mt-1.5 inline-flex items-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+                      <div className="mt-2 inline-flex h-7 items-center overflow-hidden rounded-lg border border-np-line bg-white">
                         <button
-                          className="px-2 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                          className="flex h-full w-7 items-center justify-center text-np-neutral-fg hover:bg-np-fill disabled:opacity-30"
                           disabled={a.units <= ad.unit.min}
                           onClick={() => setAlts(it, (it.alts ?? []).map((x, j) => (j === ai ? { ...x, units: snapUnits(ad, x.units - ad.unit.step) } : x)))}
                           aria-label="Decrease option portion"
                         >
-                          −
+                          <Minus size={13} strokeWidth={1.67} />
                         </button>
-                        <span className="min-w-[84px] px-2 text-center text-[11px] font-medium text-slate-700">{formatPortion(ad, a.units)}</span>
+                        <span className="min-w-[84px] px-2 text-center text-[11px] font-medium text-np-fg">{formatPortion(ad, a.units)}</span>
                         <button
-                          className="px-2 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                          className="flex h-full w-7 items-center justify-center text-np-neutral-fg hover:bg-np-fill disabled:opacity-30"
                           disabled={a.units >= ad.unit.max}
                           onClick={() => setAlts(it, (it.alts ?? []).map((x, j) => (j === ai ? { ...x, units: snapUnits(ad, x.units + ad.unit.step) } : x)))}
                           aria-label="Increase option portion"
                         >
-                          +
+                          <Plus size={13} strokeWidth={1.67} />
                         </button>
                       </div>
                     </div>
                   );
                 })}
                 {(it.alts?.length ?? 0) > 0 && choices[`${day.day}:${it.uid}`] !== undefined && (
-                  <div className="mt-1.5 text-[11px] text-blue-700">
+                  <div className="mt-2 text-xs text-blue-700">
                     ✓ Client had:{" "}
                     <b>
                       {(() => {
@@ -306,15 +318,18 @@ export default function MealEditor({
                   </div>
                 )}
                 {(it.alts?.length ?? 0) < MAX_ALTS && altFor !== it.uid && (
-                  <button className="mt-1.5 text-[11px] font-semibold text-brand-700 hover:underline" onClick={() => setAltFor(it.uid)}>
-                    + Add option (or…)
+                  <button
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-np-neutral-fg transition hover:text-np-fg"
+                    onClick={() => setAltFor(it.uid)}
+                  >
+                    <Plus size={13} strokeWidth={1.67} /> Add option (or…)
                   </button>
                 )}
                 {altFor === it.uid && (
-                  <div className="mt-2 rounded-lg border border-slate-200 p-2">
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-700">Option instead of {d.name}</span>
-                      <button className="text-slate-400 hover:text-slate-700" onClick={() => setAltFor(null)}>Close</button>
+                  <div className="mt-2 rounded-xl border border-np-line p-3">
+                    <div className="mb-2 flex items-center justify-between text-xs">
+                      <span className="font-medium text-np-fg">Option instead of {d.name}</span>
+                      <button className="text-np-muted hover:text-np-fg" onClick={() => setAltFor(null)}>Close</button>
                     </div>
                     <DishPicker
                       dishes={pool.filter((x) => x.id !== it.dishId && !(it.alts ?? []).some((a) => a.dishId === x.id))}
@@ -331,8 +346,8 @@ export default function MealEditor({
                   </div>
                 )}
                 {detailFor === it.uid && (
-                  <div className="mt-2 rounded-lg bg-slate-50 p-3">
-                    <DishDetail dish={d} units={it.units} onUseNew={(newId) => update(it.uid, { dishId: newId })} />
+                  <div className="mt-3 rounded-xl bg-np-page p-3">
+                    <DishDetail variant="coach" dish={d} units={it.units} onUseNew={(newId) => update(it.uid, { dishId: newId })} />
                   </div>
                 )}
               </li>
@@ -342,15 +357,15 @@ export default function MealEditor({
 
         <div>
           {!adding ? (
-            <button className="btn-secondary w-full" onClick={() => setAdding(true)}>
-              + Add from food bank
+            <button className="btn-secondary h-10 w-full rounded-xl" onClick={() => setAdding(true)}>
+              <Plus size={16} strokeWidth={1.67} /> Add from food bank
             </button>
           ) : (
-            <div className="rounded-xl border border-slate-200 p-3">
+            <div className="rounded-2xl border border-np-line p-3">
               <div className="mb-2 flex items-center justify-between">
-                <div className="text-sm font-semibold text-slate-800">Add from food bank</div>
+                <div className="text-sm font-medium text-np-fg">Add from food bank</div>
                 {items.length > 0 && (
-                  <button className="text-xs text-slate-400 hover:text-slate-700" onClick={() => setAdding(false)}>
+                  <button className="text-xs text-np-muted hover:text-np-fg" onClick={() => setAdding(false)}>
                     Close
                   </button>
                 )}
