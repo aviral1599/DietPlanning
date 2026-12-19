@@ -16,7 +16,7 @@ import {
 } from "@/lib/foodbank/schedule";
 import type { Dish } from "@/lib/foodbank/types";
 import { MEAL_TIMES, MEAL_TIME_LABELS, type MealTime } from "@/lib/types";
-import { Icon, KIND_STYLES } from "@/components/foodbank/CalendarIcons";
+import { Icon, COACH_KIND_STYLES as KIND_STYLES } from "@/components/foodbank/CalendarIcons";
 
 export type CalendarFilter = Record<EventKind | "meal", boolean>;
 export interface EventRef {
@@ -54,9 +54,9 @@ const SNAP = 15;
 const MIN_BLOCK_PX = 24;
 
 function statusClass(v: number, target: number) {
-  if (!target) return "bg-slate-300";
+  if (!target) return "bg-np-neutral";
   const r = v / target;
-  return Math.abs(r - 1) <= 0.05 ? "bg-brand-500" : Math.abs(r - 1) <= 0.12 ? "bg-amber-400" : "bg-red-400";
+  return Math.abs(r - 1) <= 0.05 ? "bg-np-olive" : Math.abs(r - 1) <= 0.12 ? "bg-np-amber" : "bg-red-500";
 }
 
 export default function CalendarView({
@@ -263,14 +263,14 @@ export default function CalendarView({
   };
 
   return (
-    <div className="h-[calc(100vh-14rem)] min-h-[480px] overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white">
+    <div className="h-[calc(100vh-14rem)] min-h-[480px] overflow-auto overscroll-contain rounded-[20px] bg-white">
       <div
         ref={gridRef}
         className="relative grid"
         style={{ gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))`, minWidth: week ? 860 : undefined }}
       >
         {/* header row */}
-        <div className="sticky left-0 top-0 z-30 border-b border-slate-200 bg-white" />
+        <div className="sticky left-0 top-0 z-30 border-b border-np-line bg-white" />
         {days.map((d) => {
           const t = dayTotals(d, index);
           const a = dayActivity(d);
@@ -278,20 +278,20 @@ export default function CalendarView({
           const wd = WEEKDAYS[weekdayOf(d.date)];
           const dateNum = Number(d.date.slice(8, 10));
           return (
-            <div key={d.day} className="sticky top-0 z-20 flex min-w-0 flex-col gap-1 border-b border-l border-slate-200 bg-white px-2 pb-1.5 pt-2 first-of-type:border-l-0">
+            <div key={d.day} className="sticky top-0 z-20 flex min-w-0 flex-col gap-1 border-b border-l border-np-line bg-white px-2 pb-1.5 pt-2 first-of-type:border-l-0">
               <div className="flex items-center justify-between gap-1">
                 <button
-                  className="-ml-1 flex items-baseline gap-1.5 rounded-md px-1 py-0.5 hover:bg-slate-100"
+                  className="-ml-1 flex items-center gap-1.5 rounded-lg px-1 py-0.5 hover:bg-np-fill"
                   onClick={() => onOpenDay(d.day)}
                   title={week ? `Day ${d.day + 1} · open day view` : undefined}
                 >
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{wd}</span>
-                  <span className={`text-lg font-bold leading-none ${isCur ? "text-brand-600" : "text-slate-800"}`}>{dateNum}</span>
-                  {!week && <span className="text-[11px] text-slate-400">Day {d.day + 1}</span>}
+                  <span className="text-xs font-medium text-np-muted">{wd}</span>
+                  <span className={`text-lg font-medium leading-none tracking-[-0.025em] ${isCur ? "flex h-7 min-w-7 items-center justify-center rounded-full bg-np-primary px-1 text-white" : "text-np-fg"}`}>{dateNum}</span>
+                  {!week && <span className="text-[11px] text-np-subtle">Day {d.day + 1}</span>}
                 </button>
                 <span className="flex items-center">
                 <button
-                  className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  className="rounded-lg p-1.5 text-np-subtle hover:bg-np-fill hover:text-np-fg"
                   title="Copy this day to other days"
                   aria-label={`Copy day ${d.day + 1} to other days`}
                   onClick={() => onCopyDay(d.day)}
@@ -299,7 +299,7 @@ export default function CalendarView({
                   <Icon name="copy" className="h-3.5 w-3.5" />
                 </button>
                 <button
-                  className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:animate-spin"
+                  className="rounded-lg p-1.5 text-np-subtle hover:bg-np-fill hover:text-np-fg disabled:animate-spin"
                   title="Regenerate this day's meals (locked dishes stay)"
                   aria-label={`Regenerate day ${d.day + 1}`}
                   disabled={busyDay === d.day}
@@ -309,13 +309,13 @@ export default function CalendarView({
                 </button>
                 </span>
               </div>
-              <div className="flex justify-between text-[11px] tabular-nums text-slate-500">
+              <div className="flex justify-between text-[11px] tabular-nums text-np-muted">
                 <span>
                   {Math.round(t.kcal)} / {targets.kcal} kcal
                 </span>
-                {a.burned > 0 && <span className="text-orange-600">−{a.burned}</span>}
+                {a.burned > 0 && <span className="text-orange-700">−{a.burned}</span>}
               </div>
-              <div className="h-[3px] overflow-hidden rounded-full bg-slate-100">
+              <div className="h-1 overflow-hidden rounded-full bg-np-fill">
                 <div className={`h-full rounded-full ${statusClass(t.kcal, targets.kcal)}`} style={{ width: `${Math.min(100, (t.kcal / targets.kcal) * 100)}%` }} />
               </div>
             </div>
@@ -323,9 +323,9 @@ export default function CalendarView({
         })}
 
         {/* time labels */}
-        <div className="sticky left-0 z-10 border-r border-slate-100 bg-white" style={{ height: totalH }}>
+        <div className="sticky left-0 z-10 border-r border-np-line bg-white" style={{ height: totalH }}>
           {Array.from({ length: h1 - h0 - 1 }, (_, i) => h0 + i + 1).map((hr) => (
-            <div key={hr} className="absolute right-2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-slate-400" style={{ top: (hr - h0) * hh }}>
+            <div key={hr} className="absolute right-2 -translate-y-1/2 whitespace-nowrap text-[11px] tabular-nums text-np-subtle" style={{ top: (hr - h0) * hh }}>
               {((hr + 11) % 12) + 1} {hr < 12 ? "am" : "pm"}
             </div>
           ))}
@@ -340,10 +340,10 @@ export default function CalendarView({
             <div
               key={d.day}
               data-col={d.day}
-              className={`group/col relative cursor-copy border-l border-slate-100 first-of-type:border-l-0 ${isCur ? "bg-brand-50/30" : ""}`}
+              className={`group/col relative cursor-copy border-l border-np-line first-of-type:border-l-0 ${isCur ? "bg-np-page/60" : ""}`}
               style={{
                 height: totalH,
-                backgroundImage: "linear-gradient(#e2e8f0 1px, transparent 1px), linear-gradient(#f1f5f9 1px, transparent 1px)",
+                backgroundImage: "linear-gradient(#e5e5e5 1px, transparent 1px), linear-gradient(#f0f0f0 1px, transparent 1px)",
                 backgroundSize: `100% ${hh}px, 100% ${hh / 2}px`,
               }}
               onMouseMove={(e) => {
@@ -369,12 +369,12 @@ export default function CalendarView({
             >
               <div
                 data-hover
-                className="pointer-events-none absolute inset-x-1 z-0 hidden items-center rounded-md border-[1.5px] border-dashed border-brand-400 bg-brand-50/60 px-1.5 text-[11px] font-semibold text-brand-700"
+                className="pointer-events-none absolute inset-x-1 z-0 hidden items-center rounded-lg border-[1.5px] border-dashed border-np-olive bg-np-lime/60 px-1.5 text-[11px] font-medium text-np-lime-fg"
                 style={{ height: hh / 4 }}
               />
               {now && now.date === d.date && now.min >= h0 * 60 && now.min <= h1 * 60 && (
-                <div className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-red-400" style={{ top: y(now.min) }}>
-                  <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-red-400" />
+                <div className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-red-500" style={{ top: y(now.min) }}>
+                  <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-red-500" />
                 </div>
               )}
               {blocks.map((b) => {
@@ -388,7 +388,7 @@ export default function CalendarView({
                   : { top, height, left: `calc(${(b.lane / b.lanes) * 100}% + 3px)`, width: `calc(${100 / b.lanes}% - 6px)` };
                 const dragAttrs = dragging ? { "data-dragging": "true", "data-time": preview.label } : {};
                 const base =
-                  "absolute z-[1] cursor-grab touch-none select-none overflow-hidden rounded-lg border px-1.5 text-left text-[12px] leading-tight transition-shadow hover:z-[5] hover:shadow-md data-[dragging=true]:z-40 data-[dragging=true]:cursor-grabbing data-[dragging=true]:opacity-90 data-[dragging=true]:shadow-lg data-[dragging=true]:transition-none data-[dragging=true]:after:absolute data-[dragging=true]:after:right-1 data-[dragging=true]:after:top-0.5 data-[dragging=true]:after:rounded data-[dragging=true]:after:bg-white data-[dragging=true]:after:px-1 data-[dragging=true]:after:text-[10px] data-[dragging=true]:after:font-semibold data-[dragging=true]:after:text-slate-700 data-[dragging=true]:after:content-[attr(data-time)]";
+                  "absolute z-[1] cursor-grab touch-none select-none overflow-hidden rounded-xl border px-2 text-left text-[12px] leading-tight transition-shadow hover:z-[5] hover:shadow-md data-[dragging=true]:z-40 data-[dragging=true]:cursor-grabbing data-[dragging=true]:opacity-90 data-[dragging=true]:shadow-lg data-[dragging=true]:transition-none data-[dragging=true]:after:absolute data-[dragging=true]:after:right-1 data-[dragging=true]:after:top-0.5 data-[dragging=true]:after:rounded data-[dragging=true]:after:bg-white data-[dragging=true]:after:px-1 data-[dragging=true]:after:text-[10px] data-[dragging=true]:after:font-semibold data-[dragging=true]:after:text-np-fg data-[dragging=true]:after:content-[attr(data-time)]";
 
                 if (b.item.kind === "meal") {
                   const m = b.item.meal;
@@ -405,7 +405,7 @@ export default function CalendarView({
                       role="button"
                       tabIndex={0}
                       aria-label={`${MEAL_TIME_LABELS[m]} at ${fmt12(b.start)}: ${names || "empty"}`}
-                      className={`${base} ${KIND_STYLES.meal.block} ${tiny ? "py-0.5" : "py-1"} ${sel ? "z-[6] ring-2 ring-slate-800" : ""}`}
+                      className={`${base} ${KIND_STYLES.meal.block} ${tiny ? "py-0.5" : "py-1"} ${sel ? "z-[6] ring-2 ring-np-primary" : ""}`}
                       style={style}
                       {...dragAttrs}
                       onPointerDown={(e) => startDrag(e, b.item, d.day, b.start, minutes)}
@@ -417,12 +417,12 @@ export default function CalendarView({
                       }}
                     >
                       {pendingCells.has(`${d.day}:${m}`) && (
-                        <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" title="Client change request pending" />
+                        <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-np-amber ring-2 ring-white" title="Client change request pending" />
                       )}
                       {week ? (
                         <>
                           <div className="flex min-w-0 items-center gap-1">
-                            <span className="truncate font-semibold">{names || <span className="text-brand-700/60">+ Add dishes</span>}</span>
+                            <span className="truncate font-medium">{names || <span className="opacity-60">+ Add dishes</span>}</span>
                             {locked && <Icon name="lock" className="h-3 w-3 opacity-70" />}
                           </div>
                           {!tiny && (
@@ -435,7 +435,7 @@ export default function CalendarView({
                         <>
                           <div className="flex min-w-0 items-center gap-1.5">
                             <Icon name="meal" className="h-3 w-3 opacity-70" />
-                            <span className="truncate font-semibold">{MEAL_TIME_LABELS[m]}</span>
+                            <span className="truncate font-medium">{MEAL_TIME_LABELS[m]}</span>
                             {locked && <Icon name="lock" className="h-3 w-3 opacity-70" />}
                             <span className="ml-auto whitespace-nowrap text-[11px] tabular-nums opacity-75">
                               {fmt12(b.start)} · {Math.round(k)} kcal
@@ -471,7 +471,7 @@ export default function CalendarView({
                     role="button"
                     tabIndex={0}
                     aria-label={`${eventLabel(ev)} at ${fmt12(ev.time)}`}
-                    className={`${base} ${KIND_STYLES[ev.kind].block} ${tiny ? "py-0.5" : "py-1"} ${sel ? "z-[6] ring-2 ring-slate-800" : ""}`}
+                    className={`${base} ${KIND_STYLES[ev.kind].block} ${tiny ? "py-0.5" : "py-1"} ${sel ? "z-[6] ring-2 ring-np-primary" : ""}`}
                     style={style}
                     {...dragAttrs}
                     onPointerDown={(e) => startDrag(e, b.item, d.day, b.start, ev.minutes)}
@@ -484,7 +484,7 @@ export default function CalendarView({
                   >
                     <div className="flex min-w-0 items-center gap-1.5">
                       <Icon name={ev.kind} className="h-3 w-3 opacity-70" />
-                      <span className="truncate font-semibold">{ev.kind === "water" ? "Water" : ev.title}</span>
+                      <span className="truncate font-medium">{ev.kind === "water" ? "Water" : ev.title}</span>
                       {ev.series && !week && <Icon name="repeat" className="h-3 w-3 opacity-50" />}
                       {(!week || !tiny) && right && <span className="ml-auto whitespace-nowrap text-[11px] tabular-nums opacity-75">{right}</span>}
                     </div>

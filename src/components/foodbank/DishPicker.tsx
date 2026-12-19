@@ -39,6 +39,8 @@ export interface PickerProps {
   maxHeight?: string;
   /** In a chart: a dish saved from the recipe editor is added here. */
   onUseNew?: (newId: string, units: number) => void;
+  /** Chip style: "coach" (default) or "classic" for the client portal. */
+  look?: "coach" | "classic";
 }
 
 export function sizeFor(dish: Dish, remaining?: number) {
@@ -59,6 +61,7 @@ export default function DishPicker({
   initialQuery = "",
   maxHeight = "28rem",
   onUseNew,
+  look = "coach",
 }: PickerProps) {
   const [q, setQ] = useState(initialQuery);
   const [roleF, setRoleF] = useState<DishRole[]>(roles ?? []);
@@ -122,7 +125,7 @@ export default function DishPicker({
       />
       <div className="flex flex-wrap gap-1.5">
         {availableRoles.map((r) => (
-          <Chip key={r} size="sm" tone="brand" active={roleF.includes(r)} onClick={() => setRoleF(roleF.includes(r) ? roleF.filter((x) => x !== r) : [...roleF, r])}>
+          <Chip look={look} key={r} size="sm" tone="brand" active={roleF.includes(r)} onClick={() => setRoleF(roleF.includes(r) ? roleF.filter((x) => x !== r) : [...roleF, r])}>
             {ROLE_LABELS[r]}
           </Chip>
         ))}
@@ -133,14 +136,14 @@ export default function DishPicker({
         </summary>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {cuisines.map((c) => (
-            <Chip key={c} size="sm" tone="blue" active={cuisineF.includes(c)} onClick={() => setCuisineF(cuisineF.includes(c) ? cuisineF.filter((x) => x !== c) : [...cuisineF, c])}>
+            <Chip look={look} key={c} size="sm" tone="blue" active={cuisineF.includes(c)} onClick={() => setCuisineF(cuisineF.includes(c) ? cuisineF.filter((x) => x !== c) : [...cuisineF, c])}>
               {CUISINE_SHORT[c]}
             </Chip>
           ))}
         </div>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {TAG_FILTERS.map((t) => (
-            <Chip key={t.value} size="sm" tone="amber" active={tagF.includes(t.value)} onClick={() => setTagF(tagF.includes(t.value) ? tagF.filter((x) => x !== t.value) : [...tagF, t.value])}>
+            <Chip look={look} key={t.value} size="sm" tone="amber" active={tagF.includes(t.value)} onClick={() => setTagF(tagF.includes(t.value) ? tagF.filter((x) => x !== t.value) : [...tagF, t.value])}>
               {t.label}
             </Chip>
           ))}

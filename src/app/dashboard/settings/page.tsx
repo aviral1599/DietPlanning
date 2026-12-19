@@ -9,11 +9,11 @@ export default async function SettingsPage() {
   if (!coach) redirect("/login");
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <h1 className="mb-1 text-2xl font-bold text-slate-900">Settings</h1>
-      <p className="mb-6 text-sm text-slate-500">
-        Manage your profile and AI analysis.
-      </p>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-medium leading-8 tracking-[-0.025em] text-np-fg">Settings</h1>
+        <p className="mt-1 text-sm text-np-muted">Manage your profile and AI analysis.</p>
+      </div>
       <SettingsForm
         initial={{
           name: coach.name,

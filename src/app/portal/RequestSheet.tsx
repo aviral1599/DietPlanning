@@ -86,7 +86,7 @@ export default function RequestSheet({
   };
 
   return (
-    <Modal
+    <Modal look="classic"
       open
       onClose={onClose}
       title={item ? "Request a change" : `Add to ${MEAL_TIME_LABELS[meal]}`}
@@ -118,7 +118,7 @@ export default function RequestSheet({
         {item && (
           <div className="flex flex-wrap gap-1.5">
             {(["swap", "portion", "remove"] as Action[]).map((a) => (
-              <Chip key={a} tone="brand" active={action === a} onClick={() => { setAction(a); setToDish(null); }}>
+              <Chip look="classic" key={a} tone="brand" active={action === a} onClick={() => { setAction(a); setToDish(null); }}>
                 {a === "swap" ? "Swap for something else" : a === "portion" ? "Change portion" : "Remove it"}
               </Chip>
             ))}
@@ -173,6 +173,7 @@ export default function RequestSheet({
                 )}
                 {(browse || suggestions.length === 0) ? (
                   <DishPicker
+                    look="classic"
                     dishes={pool}
                     meal={meal}
                     roles={dish ? [dish.role] : undefined}

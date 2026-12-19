@@ -3,38 +3,46 @@
 @tailwind utilities;
 
 :root {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Geist is loaded by next/font in the root layout (--font-geist-sans). */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 html,
 body {
-  @apply bg-slate-50 text-slate-800;
+  @apply bg-np-page text-np-fg;
 }
 
 @layer components {
+  /* Buttons (Figma: Customer/Button). Primary black, Outline white with a border, Subtle light grey. */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand-600 text-white hover:bg-brand-700;
+    @apply btn bg-np-primary text-white hover:bg-neutral-700;
   }
   .btn-secondary {
-    @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-100;
+    @apply btn border border-np-line bg-white text-np-fg hover:bg-np-fill;
+  }
+  .btn-subtle {
+    @apply btn bg-np-fill text-np-fg hover:bg-np-neutral;
   }
   .btn-accent {
     @apply btn bg-accent-500 text-white hover:bg-accent-600;
   }
   .btn-ghost {
-    @apply btn text-slate-600 hover:bg-slate-100;
+    @apply btn text-np-muted hover:bg-np-fill hover:text-np-fg;
   }
+  /* Input (Figma: Nutritionist/Input): 40 tall, radius 12, 1px stroke, darker stroke on focus. */
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
+    @apply w-full rounded-xl border border-np-line bg-white px-3 py-2 text-sm text-np-fg outline-none transition placeholder:text-np-subtle focus:border-np-fg;
   }
+  /* Field label (Figma: Nutritionist/Field): text-xs medium. */
   .label {
-    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500;
+    @apply mb-1.5 block text-xs font-medium text-np-fg;
   }
+  /* Card (Figma: Nutritionist/Card): white, radius 20, no border or shadow. */
   .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-[20px] bg-white;
   }
   .badge {
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
