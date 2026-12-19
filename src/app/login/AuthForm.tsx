@@ -35,41 +35,38 @@ export default function AuthForm() {
     }
   }
 
+  const segment = (m: "login" | "register", text: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        setMode(m);
+        setError(null);
+      }}
+      aria-pressed={mode === m}
+      className={`flex h-8 flex-1 items-center justify-center rounded-full px-3 text-xs font-medium transition ${
+        mode === m ? "bg-np-primary text-white" : "text-np-muted hover:text-np-fg"
+      }`}
+    >
+      {text}
+    </button>
+  );
+
   return (
-    <div className="card p-8">
-      <div className="mb-6 flex rounded-lg bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => setMode("login")}
-          className={`flex-1 rounded-md px-4 py-2 text-sm font-semibold transition ${
-            mode === "login"
-              ? "bg-white text-brand-700 shadow-sm"
-              : "text-slate-500"
-          }`}
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("register")}
-          className={`flex-1 rounded-md px-4 py-2 text-sm font-semibold transition ${
-            mode === "register"
-              ? "bg-white text-brand-700 shadow-sm"
-              : "text-slate-500"
-          }`}
-        >
-          Create account
-        </button>
+    <div className="card p-6">
+      {/* Mode switch (Figma: Customer/Segmented control) */}
+      <div className="mb-5 flex gap-1 rounded-full bg-np-fill p-1">
+        {segment("login", "Sign in")}
+        {segment("register", "Create account")}
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         {mode === "register" && (
           <>
             <div>
               <label className="label" htmlFor="name">
                 Your name
               </label>
-              <input id="name" name="name" className="input" required />
+              <input id="name" name="name" className="input h-10" placeholder="Full name" required />
             </div>
             <div>
               <label className="label" htmlFor="clinicName">
@@ -78,7 +75,7 @@ export default function AuthForm() {
               <input
                 id="clinicName"
                 name="clinicName"
-                className="input"
+                className="input h-10"
                 defaultValue="Master Mind Body Global"
               />
             </div>
@@ -92,7 +89,8 @@ export default function AuthForm() {
             id="email"
             name="email"
             type="email"
-            className="input"
+            className="input h-10"
+            placeholder="name@example.com"
             autoComplete="email"
             required
           />
@@ -105,19 +103,20 @@ export default function AuthForm() {
             id="password"
             name="password"
             type="password"
-            className="input"
+            className="input h-10"
+            placeholder={mode === "login" ? "Enter your password" : "At least 6 characters"}
             autoComplete={mode === "login" ? "current-password" : "new-password"}
             required
           />
         </div>
 
         {error && (
-          <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
             {error}
           </div>
         )}
 
-        <button type="submit" className="btn-primary w-full" disabled={loading}>
+        <button type="submit" className="btn-primary h-11 w-full rounded-xl" disabled={loading}>
           {loading
             ? "Please wait…"
             : mode === "login"

@@ -1,10 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Plus, Users } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import ClientList, { ReportRow } from "./ClientList";
+import ClientList, { ReportRow, PortalState } from "./ClientList";
 
 export const dynamic = "force-dynamic";
+
+function portalState(client: { passwordHash: string | null; portalEnabled: boolean } | null): PortalState {
+  if (!client || !client.passwordHash) return "not-set-up";
+  return client.portalEnabled ? "active" : "paused";
+}
 
 export default async function DashboardHome() {
   const session = await getSession();
@@ -25,6 +31,13 @@ export default async function DashboardHome() {
       status: true,
       results: true,
       updatedAt: true,
+      client: { select: { passwordHash: true, portalEnabled: true } },
+      charts: {
+        select: {
+          shared: true,
+          _count: { select: { requests: { where: { status: "pending" } } } },
+        },
+      },
     },
   });
 
@@ -51,41 +64,33 @@ export default async function DashboardHome() {
       energy,
       bmi,
       updatedAt: r.updatedAt.toISOString(),
+      chart: r.charts.length === 0 ? "none" : r.charts.some((c) => c.shared) ? "shared" : "not-shared",
+      portal: portalState(r.client),
+      pendingRequests: r.charts.reduce((n, c) => n + c._count.requests, 0),
     };
   });
 
-  return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Client Reports</h1>
-          <p className="text-sm text-slate-500">
-            {rows.length} plan{rows.length === 1 ? "" : "s"} · all your past
-            clients in one place
+  if (rows.length === 0) {
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="text-2xl font-medium tracking-[-0.025em] text-np-fg">Clients</h1>
+        <div className="card flex flex-col items-center px-6 py-16 text-center">
+          <span className="flex size-12 items-center justify-center rounded-full bg-np-lime text-np-lime-fg">
+            <Users className="size-5" strokeWidth={1.67} />
+          </span>
+          <h2 className="mt-4 text-base font-medium text-np-fg">No client plans yet</h2>
+          <p className="mt-1 max-w-md text-sm text-np-muted">
+            Create your first diet plan. Enter the client&apos;s details and the calculations, menu and report are done
+            for you.
           </p>
-        </div>
-        <Link href="/dashboard/new" className="btn-primary">
-          + New Diet Plan
-        </Link>
-      </div>
-
-      {rows.length === 0 ? (
-        <div className="card flex flex-col items-center justify-center gap-3 p-16 text-center">
-          <div className="text-4xl">🥗</div>
-          <h2 className="text-lg font-semibold text-slate-800">
-            No client plans yet
-          </h2>
-          <p className="max-w-sm text-sm text-slate-500">
-            Create your first diet plan. Enter the client&apos;s details and
-            NutriPlan will handle the calculations, menu and report.
-          </p>
-          <Link href="/dashboard/new" className="btn-primary mt-2">
-            Create a plan
+          <Link href="/dashboard/new" className="btn-primary mt-6">
+            <Plus className="size-4" strokeWidth={1.67} />
+            New plan
           </Link>
         </div>
-      ) : (
-        <ClientList rows={rows} />
-      )}
-    </div>
-  );
+      </div>
+    );
+  }
+
+  return <ClientList rows={rows} />;
 }
