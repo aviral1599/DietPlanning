@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Check, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { GLYCEMIC_STATUS_LABELS, NutritionSettings, SubjectInfo, type ActivityLevel, type DietType } from "@/lib/types";
 import {
   ACTIVITY_PA_FACTOR,
@@ -11,11 +12,12 @@ import {
   computeAssessment,
   defaultSettings,
   energySuggestions,
+  IBW_METHOD_LABELS,
 } from "@/lib/nutrition";
 import GlycemicFields from "@/components/GlycemicFields";
 import ConditionPicker from "@/components/ConditionPicker";
-import { primaryCondition, subjectConditions, toggleCondition } from "@/lib/conditions";
-import { hasLabs, interpretLabs } from "@/lib/glycemic";
+import { conditionsLabel, primaryCondition, subjectConditions, toggleCondition } from "@/lib/conditions";
+import { hasLabs, interpretLabs, type LabTone } from "@/lib/glycemic";
 import {
   ACTIVITY_OPTIONS,
   BMR_METHOD_OPTIONS,
@@ -25,35 +27,58 @@ import {
   SEX_OPTIONS,
 } from "@/lib/ui-options";
 import type { LoadedReport } from "./ReportWorkspace";
-import { MacroPie, RdaComparisonChart } from "./Charts";
+import { MacroDonut, RdaBars } from "./workspace/AssessmentCharts";
 
-function Stat({
-  label,
-  value,
-  sub,
-  accent,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  accent?: boolean;
-}) {
+const capitalize = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const optLabel = (opts: { value: string; label: string }[], v: string) =>
+  (opts.find((o) => o.value === v)?.label ?? capitalize(v)).replace(/\s*\(.*\)$/, "");
+
+/** KPI tile (Figma: Example · KPI tiles): label, big value with a small unit, muted note. */
+function Stat({ label, value, unit, sub }: { label: string; value: string | number; unit?: string; sub?: string }) {
   return (
-    <div className="card p-4">
-      <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-        {label}
+    <div className="card min-w-0 p-4">
+      <div className="text-xs text-np-muted">{label}</div>
+      <div className="mt-2 flex items-baseline gap-1">
+        <span className="text-2xl font-medium leading-7 tracking-[-0.02em] text-np-fg">{value}</span>
+        {unit && <span className="truncate text-sm text-np-muted">{unit}</span>}
       </div>
-      <div
-        className={`mt-1 text-2xl font-bold ${
-          accent ? "text-brand-600" : "text-slate-900"
-        }`}
-      >
-        {value}
-      </div>
-      {sub && <div className="text-xs text-slate-500">{sub}</div>}
+      {sub && <div className="mt-1 truncate text-xs text-np-muted">{sub}</div>}
     </div>
   );
 }
+
+/** Card with a title and optional description (Figma: Nutritionist/Card). */
+function Card({
+  title,
+  desc,
+  action,
+  children,
+  className = "",
+  flush,
+}: {
+  title: string;
+  desc?: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  flush?: boolean;
+}) {
+  return (
+    <section className={`card ${flush ? "overflow-hidden py-6" : "p-6"} ${className}`}>
+      <div className={`flex items-start justify-between gap-4 ${flush ? "px-6" : ""}`}>
+        <div className="min-w-0">
+          <h3 className="text-base font-medium text-np-fg">{title}</h3>
+          {desc && <p className="mt-1 text-sm text-np-muted">{desc}</p>}
+        </div>
+        {action}
+      </div>
+      <div className="mt-6">{children}</div>
+    </section>
+  );
+}
+
+const LAB_DOT: Record<LabTone, string> = { ok: "bg-np-green", warn: "bg-orange-600", high: "bg-red-600" };
+const LAB_TEXT: Record<LabTone, string> = { ok: "text-np-muted", warn: "text-orange-700", high: "text-red-600" };
 
 export default function AssessmentTab({
   report,
@@ -114,106 +139,117 @@ export default function AssessmentTab({
   const diabetic = subjectConditions(subject).includes("diabetes");
   const showGlycemic = (gStatus !== "none" && !diabetic) || hasLabs(subject.labs);
 
+  const conds = subjectConditions(subject);
+  const target = Math.round(results.tee + results.goalAdjustment);
+  const energyNote = manual
+    ? "Set by coach"
+    : results.energyFloored
+      ? "Raised to the safe minimum"
+      : results.goalAdjustment !== 0
+      ? `${Math.abs(results.goalAdjustment)} ${results.goalAdjustment < 0 ? "below" : "above"} TEE`
+      : "Total energy expenditure";
+  const ws = results.weightStatus;
+  const wsUnit = Math.abs(ws) < 2 ? "kg · at IBW" : ws < 0 ? "kg above IBW" : "kg below IBW";
+
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {showGlycemic && (
-        <div className="card flex flex-wrap items-center gap-x-4 gap-y-2 border-amber-200 bg-amber-50/50 p-4">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">Blood sugar</div>
-            <div className="text-sm font-semibold text-slate-900">
-              {diabetic ? "Diabetes" : GLYCEMIC_STATUS_LABELS[gStatus]}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {labInterp.findings.map((f) => (
-              <span
-                key={f.key}
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                  f.tone === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : f.tone === "warn" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-red-200 bg-red-50 text-red-700"
-                }`}
-              >
-                {f.label} {f.value} · {f.band}
-              </span>
-            ))}
-          </div>
+        <section className="card p-6">
+          <h3 className="text-base font-medium text-np-fg">
+            Blood sugar: {(diabetic ? "Diabetes" : GLYCEMIC_STATUS_LABELS[gStatus]).toLowerCase()}
+          </h3>
           {gStatus !== "none" && !diabetic && (
-            <p className="w-full text-xs text-slate-600">
+            <p className="mt-1 text-sm text-np-muted">
               Diet charts for this client favour insulin-friendly, low-GI dishes, pair every carbohydrate with protein or fibre, and leave out sweets and juices.
             </p>
           )}
-        </div>
+          {labInterp.findings.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2 rounded-xl bg-np-page p-3">
+              {labInterp.findings.map((f) => (
+                <span key={f.key} className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs">
+                  <span className={`size-1.5 rounded-full ${LAB_DOT[f.tone]}`} />
+                  <span className="font-medium text-np-fg">
+                    {f.label} {f.value}
+                  </span>
+                  <span className={LAB_TEXT[f.tone]}>· {f.band}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {legacy && legacyPreview && (
-        <div className="card flex flex-wrap items-center gap-3 border-amber-300 bg-amber-50 p-4 text-sm">
+        <section className="card flex flex-wrap items-center gap-4 p-6">
+          <span className="size-2 shrink-0 rounded-full bg-np-amber" />
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-slate-900">This plan uses the older energy formula</div>
-            <p className="text-xs text-slate-600">
+            <div className="text-base font-medium text-np-fg">This plan uses the older energy formula</div>
+            <p className="mt-1 text-sm text-np-muted">
               Harris–Benedict with activity at {Math.round(settings.activityFactor * 100)}% of BMR gives a high target ({results.energy} kcal).
               The updated method (Mifflin–St Jeor, {Math.round(recommended.activityFactor * 100)}% for {subject.activityLevel}) gives{" "}
-              <strong>{legacyPreview.energy} kcal</strong>.
+              <strong className="font-medium text-np-fg">{legacyPreview.energy} kcal</strong>.
             </p>
           </div>
-          <button className="btn-primary text-xs" disabled={saving} onClick={() => onRecompute(subject, { ...settings, ...legacyFix })}>
+          <button className="btn-primary" disabled={saving} onClick={() => onRecompute(subject, { ...settings, ...legacyFix })}>
             Use updated formula
           </button>
-        </div>
+        </section>
       )}
 
-      {/* Key stats */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <Stat label="IBW" value={`${results.ibw} kg`} sub={results.ibwMethodLabel} />
-        <Stat label="BMI" value={`${results.bmi}`} sub={results.bmiCategory} />
-        <Stat label="BMR" value={`${results.bmr}`} sub={`kcal · ${results.bmrMethodLabel}`} />
-        <Stat label="Target Energy" value={`${results.energy}`} sub={manual ? "kcal/day · set by coach" : "kcal/day"} accent />
-        <Stat label="Weight Status" value={`${results.weightStatus > 0 ? "+" : ""}${results.weightStatus} kg`} sub={results.weightStatusLabel} />
-        <Stat label="Protein" value={`${results.protein.grams} g`} sub={`${results.protein.kcal} kcal`} />
+      {/* KPI tiles */}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        <Stat label="IBW" value={results.ibw} unit="kg" sub={results.ibwMethodLabel} />
+        <Stat label="BMI" value={results.bmi} sub={results.bmiCategory} />
+        <Stat label="BMR" value={results.bmr} unit="kcal" sub={results.bmrMethodLabel} />
+        <Stat label="Target energy" value={results.energy} unit="kcal/day" sub={energyNote} />
+        <Stat label="Weight status" value={Math.round(Math.abs(ws) * 10) / 10} unit={wsUnit} sub={`Current weight ${subject.weightKg} kg`} />
+        <Stat
+          label="Protein"
+          value={results.protein.grams}
+          unit="g"
+          sub={`${results.protein.kcal} kcal · ${settings.proteinPerKg} g/kg ${settings.proteinBasis === "ideal" ? "IBW" : "body wt"}`}
+        />
       </div>
 
-      {/* Energy breakdown + macros */}
+      {/* Energy requirement | macro split + RDA vs planned */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="card p-6">
-          <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-brand-700">
-            Energy Requirement
-          </h3>
-          <table className="w-full text-sm">
-            <tbody className="divide-y divide-slate-100">
-              <Row k="BMR (Basal Metabolic Rate)" note={`${BMR_METHOD_LABELS[settings.bmrMethod]}: ${bmrFormula(subject.sex, settings.bmrMethod)} (wt kg, ht cm)`} v={`${results.bmr} kcal`} />
-              <Row k={`+ Physical Activity (${Math.round(settings.activityFactor * 100)}% of BMR)`} note={`Activity: ${subject.activityLevel}`} v={`${results.pa} kcal`} />
-              <Row k={`+ SDA / Thermic effect (${Math.round(settings.sdaFactor * 100)}%)`} note="10% of (BMR + activity)" v={`${results.sda} kcal`} />
+        <Card title="Energy requirement" desc={`${BMR_METHOD_LABELS[settings.bmrMethod]}, ${subject.activityLevel} activity`}>
+          <div className="divide-y divide-np-line">
+            <Row k="BMR (basal metabolic rate)" note={`${BMR_METHOD_LABELS[settings.bmrMethod]}: ${bmrFormula(subject.sex, settings.bmrMethod)} (wt kg, ht cm)`} v={`${results.bmr} kcal`} />
+            <Row k={`+ Physical activity (${Math.round(settings.activityFactor * 100)}% of BMR)`} note={`Activity: ${subject.activityLevel}`} v={`${results.pa} kcal`} />
+            <Row k={`+ SDA / thermic effect (${Math.round(settings.sdaFactor * 100)}%)`} note="10% of (BMR + activity)" v={`${results.sda} kcal`} />
+            <Row
+              k="= Total energy expenditure (TEE)"
+              note={`= BMR × ${activityMultiplier(settings.activityFactor, settings.sdaFactor)}`}
+              v={`${results.tee} kcal`}
+            />
+            {results.goalAdjustment !== 0 && (
               <Row
-                k="= Total Energy Expenditure (TEE)"
-                note={`= BMR × ${activityMultiplier(settings.activityFactor, settings.sdaFactor)}`}
-                v={`${results.tee} kcal`}
-                bold
+                k={`Goal adjustment (${results.goalAdjustment > 0 ? "surplus" : "deficit"})`}
+                note={settings.goalAdjustment != null ? "Set by coach" : "Automatic for the condition / BMI"}
+                v={`${results.goalAdjustment > 0 ? "+" : "−"}${Math.abs(results.goalAdjustment)} kcal`}
               />
-              {results.goalAdjustment !== 0 && (
-                <Row
-                  k={`Goal adjustment (${results.goalAdjustment > 0 ? "surplus" : "deficit"})`}
-                  note={settings.goalAdjustment != null ? "set by coach" : "automatic for the condition / BMI"}
-                  v={`${results.goalAdjustment > 0 ? "+" : ""}${results.goalAdjustment} kcal`}
-                />
+            )}
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-4 rounded-xl bg-np-lime px-3.5 py-3 text-np-lime-fg">
+            <div>
+              <div className="text-sm">Target energy</div>
+              {(manual || results.energyFloored) && (
+                <div className="text-xs opacity-80">
+                  {manual
+                    ? `Set by coach (formula gives ${target} kcal)`
+                    : "Raised to the safe minimum (1200 kcal women / 1500 kcal men)"}
+                </div>
               )}
-              <Row
-                k="Target Energy"
-                note={
-                  manual
-                    ? `Set by coach (formula gives ${Math.round(results.tee + results.goalAdjustment)} kcal)`
-                    : results.energyFloored
-                      ? "Raised to the safe minimum (1200 kcal women / 1500 kcal men)"
-                      : undefined
-                }
-                v={`${results.energy} kcal`}
-                bold
-                accent
-              />
-            </tbody>
-          </table>
+            </div>
+            <span className="text-sm font-medium tabular-nums">{results.energy} kcal</span>
+          </div>
 
-          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Suggested targets</div>
-              <span className="text-[11px] text-slate-400">Click to use · recalculates the plan</span>
+          {/* Suggested targets */}
+          <div className="mt-4 rounded-xl bg-np-page p-4">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <div className="text-xs font-medium text-np-fg">Suggested targets</div>
+              <span className="text-xs text-np-muted">Click to use · recalculates the plan</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {suggestions.map((g) => {
@@ -225,113 +261,89 @@ export default function AssessmentTab({
                     disabled={saving || active}
                     onClick={() => applyEnergy(g.kcal)}
                     title={g.note}
-                    className={`rounded-lg border px-3 py-1.5 text-left text-xs transition ${
-                      active ? "border-brand-500 bg-brand-50 text-brand-800" : "border-slate-200 bg-white text-slate-700 hover:border-brand-400"
+                    aria-pressed={active}
+                    className={`flex items-center gap-3 rounded-[10px] border bg-white px-2.5 py-2 text-left transition disabled:cursor-default ${
+                      active ? "border-np-fg" : "border-np-line hover:border-np-muted"
                     }`}
                   >
-                    <div className="font-semibold">{g.kcal} kcal</div>
-                    <div className="text-[11px] text-slate-500">{g.label}</div>
+                    <div>
+                      <div className="text-sm text-np-fg">{g.kcal} kcal</div>
+                      <div className="text-[11px] leading-4 text-np-muted">{g.label}</div>
+                    </div>
+                    {active && <Check className="size-4 text-np-fg" strokeWidth={1.67} />}
                   </button>
                 );
               })}
-              <CustomEnergy current={results.energy} disabled={saving} onApply={applyEnergy} />
             </div>
-            {manual && (
-              <button type="button" className="mt-2 text-xs font-semibold text-brand-700 hover:underline" disabled={saving} onClick={() => applyEnergy(null)}>
-                ↺ Back to formula ({Math.round(results.tee + results.goalAdjustment)} kcal)
-              </button>
-            )}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <CustomEnergy current={results.energy} disabled={saving} onApply={applyEnergy} />
+              {manual && (
+                <button type="button" className="btn-ghost h-10 px-3" disabled={saving} onClick={() => applyEnergy(null)}>
+                  <RotateCcw className="size-4" strokeWidth={1.67} />
+                  Back to formula ({target} kcal)
+                </button>
+              )}
+            </div>
           </div>
-
-          <h3 className="mb-3 mt-6 text-sm font-bold uppercase tracking-wide text-brand-700">
-            Macronutrient Distribution
-          </h3>
-          <table className="w-full text-sm">
-            <thead>
-              <tr>
-                <th className="th">Nutrient</th>
-                <th className="th">Grams</th>
-                <th className="th">kcal</th>
-                <th className="th">% Energy</th>
-              </tr>
-            </thead>
-            <tbody>
-              <MacroRow name="Protein" m={results.protein} note={`${settings.proteinPerKg} g/kg ${settings.proteinBasis} wt`} />
-              <MacroRow name="Fat" m={results.fat} note={`${Math.round(settings.fatPercent * 100)}% of energy`} />
-              <MacroRow name="Carbohydrate" m={results.cho} note="remainder" />
-            </tbody>
-          </table>
-          <p className="mt-2 text-xs text-slate-400">
-            CHO = [Energy − (Protein × 4 + Fat × 9)] ÷ 4
-          </p>
-        </div>
+        </Card>
 
         <div className="grid grid-cols-1 gap-6">
-          <div className="card p-6">
-            <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-brand-700">
-              Macro Split (by energy)
-            </h3>
-            <MacroPie results={results} />
-          </div>
-          <div className="card p-6">
-            <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-brand-700">
-              RDA vs Planned (MRDA)
-            </h3>
-            <RdaComparisonChart results={results} />
-          </div>
+          <Card title="Macro split (by energy)" desc={`Share of the ${results.energy} kcal target`}>
+            <MacroDonut results={results} />
+          </Card>
+          <Card title="RDA vs planned (MRDA)" desc="Each pair is scaled to its own nutrient, so small values stay readable">
+            <RdaBars results={results} />
+          </Card>
         </div>
       </div>
 
-      {/* RDA comparison table */}
-      <div className="card p-6">
-        <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-brand-700">
-          Comparison Table (ICMR RDA vs Modified RDA)
-        </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className="th">Nutrient</th>
-                <th className="th">RDA</th>
-                <th className="th">MRDA (planned)</th>
-                <th className="th">Difference</th>
-              </tr>
-            </thead>
-            <tbody>
-              {results.rdaComparison.map((r) => (
-                <tr key={r.nutrient}>
-                  <td className="td font-medium capitalize">
-                    {r.nutrient.toLowerCase()}
-                  </td>
-                  <td className="td">
-                    {r.rda} {r.unit}
-                  </td>
-                  <td className="td">
-                    {r.mrda} {r.unit}
-                  </td>
-                  <td
-                    className={`td font-medium ${
-                      r.difference < 0 ? "text-red-600" : "text-brand-700"
-                    }`}
-                  >
-                    {r.difference > 0 ? "+" : ""}
-                    {r.difference} {r.unit}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {/* Macro distribution | RDA comparison tables */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card title="Macronutrient distribution" desc={`Grams and share of the ${results.energy} kcal target`} flush>
+          <Table
+            head={["Nutrient", "Grams", "Kcal", "% energy"]}
+            rows={[
+              ["Protein", `${settings.proteinPerKg} g/kg ${settings.proteinBasis} wt`, results.protein],
+              ["Fat", `${Math.round(settings.fatPercent * 100)}% of energy`, results.fat],
+              ["Carbohydrate", "Remainder", results.cho],
+            ].map(([name, note, m]) => {
+              const mm = m as { grams: number; kcal: number; percent: number };
+              return [
+                <TwoLine key="n" main={name as string} sub={note as string} />,
+                `${mm.grams} g`,
+                `${mm.kcal}`,
+                `${mm.percent}%`,
+              ];
+            })}
+          />
+          <p className="mt-4 px-6 text-xs text-np-muted">CHO = [Energy − (Protein × 4 + Fat × 9)] ÷ 4</p>
+        </Card>
+
+        <Card title="Comparison with ICMR RDA" desc="RDA vs modified RDA (MRDA, planned)" flush>
+          <Table
+            head={["Nutrient", "RDA", "MRDA (planned)", "Difference"]}
+            rows={results.rdaComparison.map((r) => [
+              <span key="n" className="capitalize">
+                {r.nutrient.toLowerCase()}
+              </span>,
+              `${r.rda} ${r.unit}`,
+              `${r.mrda} ${r.unit}`,
+              <span key="d" className={r.difference < 0 ? "text-red-600" : "text-[#65802a]"}>
+                {r.difference > 0 ? "+" : r.difference < 0 ? "−" : ""}
+                {Math.abs(r.difference)} {r.unit}
+              </span>,
+            ])}
+          />
+        </Card>
       </div>
 
-      {/* Edit panel */}
-      <div className="card p-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold uppercase tracking-wide text-brand-700">
-            Subject Details &amp; Formula Settings
-          </h3>
+      {/* Subject details and formula settings */}
+      <Card
+        title="Subject details and formula settings"
+        desc="Change the client's details or the formula, then recalculate the plan."
+        action={
           <button
-            className="btn-secondary text-xs"
+            className="btn-secondary h-8 shrink-0 px-3 text-xs"
             onClick={() => {
               if (!editing) {
                 setS(subject);
@@ -340,27 +352,53 @@ export default function AssessmentTab({
               setEditing((e) => !e);
             }}
           >
-            {editing ? "Close" : "Edit & recalculate"}
+            {editing ? <X className="size-4" strokeWidth={1.67} /> : <SlidersHorizontal className="size-4" strokeWidth={1.67} />}
+            {editing ? "Close" : "Edit and recalculate"}
           </button>
-        </div>
-
-        {editing && (
-          <div className="mt-5 space-y-5">
+        }
+      >
+        {!editing ? (
+          <div className="divide-y divide-np-line">
+            <Facts
+              items={[
+                ["Height", `${subject.heightCm} cm`],
+                ["Weight", `${subject.weightKg} kg`],
+                ["Activity", capitalize(subject.activityLevel)],
+                ["Income group", optLabel(INCOME_OPTIONS, subject.incomeGroup)],
+                ["Diet preference", optLabel(DIET_PREFERENCE_OPTIONS, subject.dietPreference)],
+                ["Allergies", subject.allergies?.trim() || "None"],
+                ["Conditions", conditionsLabel(conds).split(" + ").join(", ")],
+              ]}
+            />
+            <Facts
+              items={[
+                ["BMR method", BMR_METHOD_LABELS[settings.bmrMethod]],
+                ["IBW method", IBW_METHOD_LABELS[settings.ibwMethod].replace(/\s*\(.*\)$/, "")],
+                ["Protein basis", settings.proteinBasis === "ideal" ? "Ideal body weight" : "Actual body weight"],
+                ["Protein", `${settings.proteinPerKg} g/kg`],
+                ["Fat", `${Math.round(settings.fatPercent * 100)}% of energy`],
+                ["Activity", `${Math.round(settings.activityFactor * 100)}% of BMR`],
+                ["SDA / thermic effect", `${Math.round(settings.sdaFactor * 100)}%`],
+              ]}
+            />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <L label="Name">
-                <input className="input" value={s.clientName} onChange={(e) => upd("clientName", e.target.value)} />
+                <input className="input h-10" value={s.clientName} onChange={(e) => upd("clientName", e.target.value)} />
               </L>
               <L label="Age">
-                <input className="input" type="number" value={s.age} onChange={(e) => upd("age", Number(e.target.value))} />
+                <input className="input h-10" type="number" value={s.age} onChange={(e) => upd("age", Number(e.target.value))} />
               </L>
               <L label="Sex">
                 <Select value={s.sex} opts={SEX_OPTIONS} onChange={(v) => upd("sex", v)} />
               </L>
               <L label="Height (cm)">
-                <input className="input" type="number" value={s.heightCm} onChange={(e) => upd("heightCm", Number(e.target.value))} />
+                <input className="input h-10" type="number" value={s.heightCm} onChange={(e) => upd("heightCm", Number(e.target.value))} />
               </L>
               <L label="Weight (kg)">
-                <input className="input" type="number" value={s.weightKg} onChange={(e) => upd("weightKg", Number(e.target.value))} />
+                <input className="input h-10" type="number" value={s.weightKg} onChange={(e) => upd("weightKg", Number(e.target.value))} />
               </L>
               <L label="Activity">
                 <Select value={s.activityLevel} opts={ACTIVITY_OPTIONS} onChange={(v) => upd("activityLevel", v)} />
@@ -391,18 +429,19 @@ export default function AssessmentTab({
                 />
               </div>
               <L label="Allergies">
-                <input className="input" value={s.allergies} onChange={(e) => upd("allergies", e.target.value)} />
+                <input className="input h-10" value={s.allergies} onChange={(e) => upd("allergies", e.target.value)} />
               </L>
               <L label="Objective / case study">
-                <input className="input" value={s.objective} onChange={(e) => upd("objective", e.target.value)} />
+                <input className="input h-10" value={s.objective} onChange={(e) => upd("objective", e.target.value)} />
               </L>
             </div>
 
-            <div className="rounded-lg bg-slate-50 p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Calculation parameters</div>
-                <button type="button" className="text-xs font-semibold text-brand-700 hover:underline" onClick={() => setCfg(defaultSettings(s))}>
-                  ↺ Reset to recommended
+            <div className="rounded-xl bg-np-page p-4">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-medium text-np-fg">Calculation parameters</div>
+                <button type="button" className="btn-ghost h-8 px-2.5 text-xs" onClick={() => setCfg(defaultSettings(s))}>
+                  <RotateCcw className="size-3.5" strokeWidth={1.5} />
+                  Reset to recommended
                 </button>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -423,19 +462,19 @@ export default function AssessmentTab({
                   />
                 </L>
                 <L label={`Activity (% of BMR) · ${Math.round(cfg.activityFactor * 100)}%`}>
-                  <input className="input" type="number" step="0.05" min={0} max={1.5} value={cfg.activityFactor} onChange={(e) => updCfg("activityFactor", Number(e.target.value))} />
+                  <input className="input h-10" type="number" step="0.05" min={0} max={1.5} value={cfg.activityFactor} onChange={(e) => updCfg("activityFactor", Number(e.target.value))} />
                   <Hint>
                     Recommended for {s.activityLevel}: {ACTIVITY_PA_FACTOR[s.activityLevel as ActivityLevel]} · TEE = BMR ×{" "}
                     {activityMultiplier(cfg.activityFactor, cfg.sdaFactor)}
                   </Hint>
                 </L>
                 <L label={`SDA / thermic effect · ${Math.round(cfg.sdaFactor * 100)}%`}>
-                  <input className="input" type="number" step="0.01" min={0} max={0.2} value={cfg.sdaFactor} onChange={(e) => updCfg("sdaFactor", Number(e.target.value))} />
+                  <input className="input h-10" type="number" step="0.01" min={0} max={0.2} value={cfg.sdaFactor} onChange={(e) => updCfg("sdaFactor", Number(e.target.value))} />
                   <Hint>Usually 0.10</Hint>
                 </L>
                 <L label="Goal adjustment (kcal)">
                   <input
-                    className="input"
+                    className="input h-10"
                     type="number"
                     step="50"
                     value={cfg.goalAdjustment ?? ""}
@@ -445,14 +484,14 @@ export default function AssessmentTab({
                   <Hint>Negative for loss, e.g. −300 / −500. Blank = automatic.</Hint>
                 </L>
                 <L label="Protein g/kg">
-                  <input className="input" type="number" step="0.1" value={cfg.proteinPerKg} onChange={(e) => updCfg("proteinPerKg", Number(e.target.value))} />
+                  <input className="input h-10" type="number" step="0.1" value={cfg.proteinPerKg} onChange={(e) => updCfg("proteinPerKg", Number(e.target.value))} />
                 </L>
                 <L label={`Fat % of energy (${Math.round(cfg.fatPercent * 100)}%)`}>
-                  <input className="input" type="number" step="0.01" value={cfg.fatPercent} onChange={(e) => updCfg("fatPercent", Number(e.target.value))} />
+                  <input className="input h-10" type="number" step="0.01" value={cfg.fatPercent} onChange={(e) => updCfg("fatPercent", Number(e.target.value))} />
                 </L>
                 <L label="Target energy (kcal)">
                   <input
-                    className="input"
+                    className="input h-10"
                     type="number"
                     step="10"
                     value={cfg.energyOverride ?? ""}
@@ -464,63 +503,98 @@ export default function AssessmentTab({
               </div>
 
               {preview && (
-                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-brand-200 bg-white px-4 py-3 text-sm">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Preview</span>
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-white px-4 py-3 text-sm text-np-fg">
+                  <span className="text-xs font-medium text-np-muted">Preview</span>
                   <span>BMR {preview.bmr}</span>
                   <span>TEE {preview.tee}</span>
                   {preview.goalAdjustment !== 0 && <span>Goal {preview.goalAdjustment > 0 ? "+" : ""}{preview.goalAdjustment}</span>}
-                  <span className="font-bold text-brand-700">Target {preview.energy} kcal</span>
-                  <span className="text-xs text-slate-500">
+                  <span className="rounded-full bg-np-lime px-2.5 py-0.5 font-medium text-np-lime-fg">Target {preview.energy} kcal</span>
+                  <span className="text-xs text-np-muted">
                     P {preview.protein.grams} g · F {preview.fat.grams} g · C {preview.cho.grams} g
                   </span>
-                  {preview.energyFloored && <span className="text-xs text-amber-700">raised to the safe minimum</span>}
+                  {preview.energyFloored && <span className="text-xs text-orange-700">raised to the safe minimum</span>}
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end gap-3">
-              <button
-                className="btn-primary"
-                disabled={saving}
-                onClick={() => onRecompute(s, cfg)}
-              >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-np-muted">
+                Recalculating regenerates the assessment and the auto-drafted menu and analysis from the new inputs.
+              </p>
+              <button className="btn-primary" disabled={saving} onClick={() => onRecompute(s, cfg)}>
                 {saving ? "Recalculating…" : "Recalculate plan"}
               </button>
             </div>
-            <p className="text-xs text-slate-400">
-              Recalculating regenerates the assessment and the auto-drafted menu
-              &amp; analysis from the new inputs.
-            </p>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }
 
-function Row({ k, v, bold, accent, note }: { k: string; v: string; bold?: boolean; accent?: boolean; note?: string }) {
+function Row({ k, v, note }: { k: string; v: string; note?: string }) {
   return (
-    <tr>
-      <td className={`py-2 ${bold ? "font-semibold" : ""} ${accent ? "text-brand-700" : "text-slate-600"}`}>
-        {k}
-        {note && <div className="text-[11px] font-normal text-slate-400">{note}</div>}
-      </td>
-      <td className={`py-2 text-right ${bold ? "font-bold" : ""} ${accent ? "text-brand-700" : "text-slate-800"}`}>{v}</td>
-    </tr>
+    <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
+      <div className="min-w-0">
+        <div className="text-sm text-np-fg">{k}</div>
+        {note && <div className="text-xs text-np-muted">{note}</div>}
+      </div>
+      <div className="shrink-0 text-sm tabular-nums text-np-fg">{v}</div>
+    </div>
   );
 }
 
-function MacroRow({ name, m, note }: { name: string; m: { grams: number; kcal: number; percent: number }; note: string }) {
+function TwoLine({ main, sub }: { main: string; sub: string }) {
   return (
-    <tr>
-      <td className="td">
-        <div className="font-medium">{name}</div>
-        <div className="text-xs text-slate-400">{note}</div>
-      </td>
-      <td className="td">{m.grams} g</td>
-      <td className="td">{m.kcal}</td>
-      <td className="td">{m.percent}%</td>
-    </tr>
+    <div>
+      <div className="text-sm text-np-fg">{main}</div>
+      <div className="text-xs text-np-muted">{sub}</div>
+    </div>
+  );
+}
+
+/** Table inside a card (Figma: Nutritionist/Table): muted header, first column left, numbers right. */
+function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-np-line">
+            {head.map((h, i) => (
+              <th key={h} className={`h-10 px-6 text-xs font-medium text-np-muted ${i === 0 ? "text-left" : "text-right"}`}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, ri) => (
+            <tr key={ri} className={ri < rows.length - 1 ? "border-b border-np-line" : ""}>
+              {r.map((c, i) => (
+                <td key={i} className={`h-14 px-6 tabular-nums text-np-fg ${i === 0 ? "text-left" : "text-right"}`}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Facts({ items }: { items: [string, string][] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-4 py-4 first:pt-0 last:pb-0 md:grid-cols-4 xl:grid-cols-7">
+      {items.map(([k, v], i) => (
+        <div key={`${k}-${i}`} className="min-w-0">
+          <dt className="text-xs text-np-muted">{k}</dt>
+          <dd className="mt-0.5 truncate text-sm text-np-fg" title={v}>
+            {v}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -543,7 +617,7 @@ function Select({
   onChange: (v: string) => void;
 }) {
   return (
-    <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+    <select className="input h-10" value={value} onChange={(e) => onChange(e.target.value)}>
       {opts.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -554,7 +628,7 @@ function Select({
 }
 
 function Hint({ children }: { children: React.ReactNode }) {
-  return <p className="mt-1 text-[11px] text-slate-400">{children}</p>;
+  return <p className="mt-1 text-[11px] text-np-muted">{children}</p>;
 }
 
 function CustomEnergy({ current, disabled, onApply }: { current: number; disabled: boolean; onApply: (kcal: number) => void }) {
@@ -563,24 +637,27 @@ function CustomEnergy({ current, disabled, onApply }: { current: number; disable
   const ok = v !== "" && Number.isFinite(n) && n >= 800 && n <= 5000 && Math.round(n) !== Math.round(current);
   return (
     <form
-      className="flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-2 py-1"
+      className="flex items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (ok) onApply(Math.round(n));
       }}
     >
-      <input
-        type="number"
-        min={800}
-        max={5000}
-        step={10}
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        placeholder="Custom"
-        aria-label="Custom target energy in kcal"
-        className="w-20 border-0 bg-transparent p-1 text-xs focus:outline-none"
-      />
-      <button type="submit" disabled={disabled || !ok} className="rounded-md bg-brand-600 px-2 py-1 text-[11px] font-semibold text-white disabled:opacity-40">
+      <label className="flex h-10 w-[136px] items-center gap-1 rounded-xl border border-np-line bg-white px-3 focus-within:border-np-fg">
+        <input
+          type="number"
+          min={800}
+          max={5000}
+          step={10}
+          value={v}
+          onChange={(e) => setV(e.target.value)}
+          placeholder="Custom"
+          aria-label="Custom target energy in kcal"
+          className="w-full min-w-0 appearance-none border-0 bg-transparent p-0 text-sm text-np-fg outline-none placeholder:text-np-subtle [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        />
+        <span className="text-sm text-np-muted">kcal</span>
+      </label>
+      <button type="submit" disabled={disabled || !ok} className="btn-secondary h-10 px-3">
         Set
       </button>
     </form>

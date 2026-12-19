@@ -1,18 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { conditionsLabel, subjectConditions } from "@/lib/conditions";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Analysis,
-  CalcResults,
-  DIET_TYPE_LABELS,
-  DietType,
-  MenuPlan,
-  NutritionSettings,
-  SubjectInfo,
-} from "@/lib/types";
+import { CircleAlert, CircleCheck } from "lucide-react";
+import { Analysis, CalcResults, MenuPlan, NutritionSettings, SubjectInfo } from "@/lib/types";
+import WorkspaceHeader, { type WorkspaceTab } from "./workspace/WorkspaceHeader";
 import AssessmentTab from "./AssessmentTab";
 import AnalysisTab from "./AnalysisTab";
 import MenuTab from "./MenuTab";
@@ -33,7 +25,7 @@ export interface LoadedReport {
   updatedAt: string;
 }
 
-type Tab = "assessment" | "analysis" | "menu" | "chart" | "portal";
+type Tab = WorkspaceTab;
 
 export default function ReportWorkspace({
   initial,
@@ -58,7 +50,7 @@ export default function ReportWorkspace({
   // Persist the full current report (menu/analysis/settings/status) without
   // re-running the engine, so coach edits are preserved.
   const saveEdits = useCallback(
-    async (patch?: Partial<Pick<LoadedReport, "menuPlan" | "analysis" | "status">>) => {
+    async (patch?: Partial<Pick<LoadedReport, "menuPlan" | "analysis" | "status">>): Promise<boolean> => {
       setSaving(true);
       try {
         const body = {
@@ -76,8 +68,10 @@ export default function ReportWorkspace({
         if (!res.ok) throw new Error();
         flash("Saved");
         router.refresh();
+        return true;
       } catch {
         flash("Save failed");
+        return false;
       } finally {
         setSaving(false);
       }
@@ -131,82 +125,16 @@ export default function ReportWorkspace({
   const setAnalysis = (analysis: Analysis) =>
     setReport((p) => ({ ...p, analysis }));
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "assessment", label: "Assessment & Calculations" },
-    { id: "analysis", label: "Analysis & Guidelines" },
-    { id: "menu", label: "Exchange Menu" },
-    { id: "chart", label: "Diet Chart" },
-    { id: "portal", label: "Client Portal" },
-  ];
-
   return (
     <div>
-      {/* Header */}
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link href="/dashboard" className="text-xs text-slate-400 hover:text-brand-600">
-            ← Back to clients
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">
-            {report.subject.clientName}
-          </h1>
-          <p className="text-sm text-slate-500">
-            {report.subject.age} yr · {report.subject.sex} ·{" "}
-            {conditionsLabel(subjectConditions(report.subject), report.subject.glycemicStatus)} ·{" "}
-            <span className="capitalize">{report.subject.dietPreference}</span>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={toggleStatus}
-            className={`badge cursor-pointer ${
-              report.status === "final"
-                ? "bg-brand-100 text-brand-700"
-                : "bg-amber-100 text-amber-700"
-            }`}
-            title="Toggle draft / final"
-          >
-            {report.status === "final" ? "● Final" : "○ Draft"}
-          </button>
-          <a
-            className="btn-secondary text-xs"
-            href={`/api/reports/${report.id}/export?format=excel`}
-          >
-            Excel
-          </a>
-          <a
-            className="btn-secondary text-xs"
-            href={`/api/reports/${report.id}/export?format=csv`}
-          >
-            CSV
-          </a>
-          <a
-            className="btn-accent text-xs"
-            href={`/api/reports/${report.id}/pdf`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            ⬇ PDF Report
-          </a>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold transition ${
-              tab === t.id
-                ? "border-brand-600 text-brand-700"
-                : "border-transparent text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <WorkspaceHeader
+        reportId={report.id}
+        subject={report.subject}
+        status={report.status}
+        onToggleStatus={toggleStatus}
+        tab={tab}
+        onTab={setTab}
+      />
 
       {tab === "assessment" && (
         <AssessmentTab report={report} onRecompute={recompute} saving={saving} />
@@ -233,7 +161,15 @@ export default function ReportWorkspace({
       {tab === "portal" && <PortalTab reportId={report.id} clientName={report.subject.clientName} />}
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-30 rounded-lg bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 z-30 flex h-10 items-center gap-2 rounded-xl bg-np-primary px-4 text-sm text-white shadow-lg"
+        >
+          {/failed/i.test(toast) ? (
+            <CircleAlert className="size-4 text-red-300" strokeWidth={1.67} />
+          ) : (
+            <CircleCheck className="size-4 text-np-lime" strokeWidth={1.67} />
+          )}
           {toast}
         </div>
       )}
